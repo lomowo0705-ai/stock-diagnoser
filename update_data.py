@@ -113,9 +113,9 @@ def sma(a, n, i):
     return sum(a[i - n + 1:i + 1]) / n
 
 
-def judge(bars):
+def judge(bars, mk=0.0):
     """index.html 의 judge() 와 같은 규칙"""
-    C = [b[4] for b in bars]; V = [b[5] for b in bars]; L = len(C) - 1
+    C = [b[4] for b in bars]; Hi = [b[2] for b in bars]; V = [b[5] for b in bars]; L = len(C) - 1
     if L < 65:
         return None
     c, m20, m60, m20p = C[L], sma(C, 20, L), sma(C, 60, L), sma(C, 20, L - 5)
@@ -126,13 +126,14 @@ def judge(bars):
         if sma(C, 20, i) > sma(C, 60, i) and sma(C, 20, i - 1) <= sma(C, 60, i - 1):
             gc = L - i
             break
-    up, arr, slope = c >= m20, m20 > m60, m20 > m20p
-    vol = vr >= 1.2 and up
-    s = int(up) + int(arr) + int(slope) + int(vol)
-    v = 0 if s >= 3 else 1 if s == 2 else 2
+    up, arr, slope, c60 = c >= m20, m20 > m60, m20 > m20p, c >= m60
+    r20 = (c / C[L - 20] - 1) * 100
+    rel = r20 - mk
+    v = 0 if (up and arr and slope) else 2 if ((not up) and (not slope) and ((not arr) or (not c60))) else 1
+    fault = "종목" if rel <= -5 else "시장" if mk <= -3 else "둘다"
     gap = (c / m20 - 1) * 100
     pull = gc is not None and gc <= 25 and -2 <= gap <= 4
-    return dict(v=v, s=s, vr=round(vr, 2), gc=gc, gap=round(gap, 2), pull=pull,
+    return dict(v=v, vr=round(vr, 2), gc=gc, gap=round(gap, 2), pull=pull, rel=round(rel, 1), f=fault,
                 c=c, chg=round((c / C[L - 1] - 1) * 100, 2))
 
 
@@ -145,17 +146,26 @@ def build():
     (OUT / "s").mkdir(parents=True, exist_ok=True)
     for p in (OUT / "s").glob("*.json"):
         p.unlink()
+    allbars = {}
+    r20s = []
+    for code in latest:
+        bars = [[d, *day[code][:5]] for d, day in days if code in day][-CHART_DAYS:]
+        allbars[code] = bars
+        if len(bars) > 66:
+            r20s.append((bars[-1][4] / bars[-21][4] - 1) * 100)
+    r20s.sort()
+    mk20 = r20s[len(r20s) // 2] if r20s else 0.0
     items = []
     for code, (_, _, _, _, _, name, mkt) in latest.items():
-        bars = [[d, *day[code][:5]] for d, day in days if code in day][-CHART_DAYS:]
-        j = judge(bars)
+        bars = allbars[code]
+        j = judge(bars, mk20)
         if not j:
             continue
         (OUT / "s" / f"{code}.json").write_text(
             json.dumps([[b[0], b[1], b[2], b[3], b[4], int(b[5])] for b in bars], separators=(",", ":")), "utf-8")
-        items.append({"c": code, "n": name, "m": mkt, "p": j["c"], "r": j["chg"], "v": j["v"], "s": j["s"],
-                      "vr": j["vr"], "gc": j["gc"], "gap": j["gap"], "pull": j["pull"]})
-    (OUT / "index.json").write_text(json.dumps({"asof": latest_date, "items": items}, ensure_ascii=False,
+        items.append({"c": code, "n": name, "m": mkt, "p": j["c"], "r": j["chg"], "v": j["v"],
+                      "vr": j["vr"], "gc": j["gc"], "gap": j["gap"], "pull": j["pull"], "rel": j["rel"], "f": j["f"]})
+    (OUT / "index.json").write_text(json.dumps({"asof": latest_date, "mk20": round(mk20, 2), "items": items}, ensure_ascii=False,
                                                separators=(",", ":")), "utf-8")
     print(f"완료: {latest_date} 기준 {len(items)}종목")
 
