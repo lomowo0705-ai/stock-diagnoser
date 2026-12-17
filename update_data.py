@@ -36,9 +36,10 @@ def fetch_day(basdt):
             for nrows in (ROWS[0], 300):
                 q = urllib.parse.urlencode({"serviceKey": KEY, "resultType": "json", "basDt": basdt,
                                             "numOfRows": nrows, "pageNo": page})
-                for attempt in range(2):
+                for attempt in range(4):
+                    time.sleep(0.4)
                     try:
-                        with urllib.request.urlopen(url + "?" + q, timeout=150) as r:
+                        with urllib.request.urlopen(url + "?" + q, timeout=60) as r:
                             txt = r.read().decode("utf-8", "replace")
                         try:
                             body = json.loads(txt)["response"]["body"]
@@ -52,7 +53,7 @@ def fetch_day(basdt):
                         break
                     except Exception as e:
                         errs.append(f"{'/'.join(url.split('/')[-2:])} rows={nrows}: {e}")
-                        time.sleep(3)
+                        time.sleep(20 * (attempt + 1))  # 연결이 막히면 잠깐 쉬었다가 다시
                 if body is not None: break
             if body is not None: break
         if body is None:
@@ -113,7 +114,11 @@ def sync_raw():
         while got < KEEP_DAYS and misses <= 15:
             if d.weekday() < 5:
                 s = d.strftime("%Y%m%d")
-                day = fetch_day(s)
+                try:
+                    day = fetch_day(s)
+                except RuntimeError as e:
+                    print("과거 채움 중단 (다음 실행 때 이어서):", str(e)[:300])
+                    break
                 if day:
                     (RAW / f"{s}.json").write_text(json.dumps(day, ensure_ascii=False, separators=(",", ":")), "utf-8")
                     got += 1; misses = 0
