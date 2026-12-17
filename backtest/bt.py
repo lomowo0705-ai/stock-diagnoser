@@ -155,6 +155,12 @@ def main():
         out[nm + "_guard"] = dict(groups={k: {kk: round(float(vv), 4) for kk, vv in r.items()} for k, r in g2.iterrows()},
                                   ic=round(float(d.assign(s100=s100).groupby("date").apply(lambda g: g["s100"].rank().corr(g["xfwd"].rank())).mean()), 4))
         p(nm + "_guard", json.dumps(out[nm + "_guard"], ensure_ascii=False))
+        for pen in (10, 15):
+            s2 = (d["pct"] * 100 - pen * nf).clip(1, 99)
+            gg = np.where(s2 >= 70, "hold", np.where(s2 <= 25, "cut", "watch"))
+            g3 = d.assign(gg=gg).groupby("gg").agg(n=("xfwd", "size"), win=("xfwd", lambda x: (x > 0).mean()), big_drop=("fmdd", lambda x: (x <= -.15).mean()))
+            out[f"{nm}_guard{pen}"] = {k: {kk: round(float(vv), 4) for kk, vv in r.items()} for k, r in g3.iterrows()}
+            p(nm, pen, json.dumps(out[f"{nm}_guard{pen}"], ensure_ascii=False))
         out[nm] = dict(groups={k: {kk: round(float(vv), 4) for kk, vv in r.items()} for k, r in g.iterrows()},
                        quintile=[round(float(x), 4) for x in q.values],
                        ic=round(float(d.groupby("date").apply(lambda g: g["sc"].rank().corr(g["xfwd"].rank())).mean()), 4))
