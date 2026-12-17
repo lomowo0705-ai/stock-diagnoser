@@ -21,7 +21,7 @@ URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getSto
 ROOT = Path(__file__).resolve().parent
 RAW, OUT = ROOT / "raw", ROOT / "data"
 KEEP_DAYS, CHART_DAYS = 130, 130
-ROWS = [5000]
+ROWS = [1000]
 
 
 def fetch_day(basdt):
@@ -30,12 +30,12 @@ def fetch_day(basdt):
     while True:
         body, errs = None, []
         for url in URLS:
-            for nrows in (ROWS[0], 1000):
+            for nrows in (ROWS[0], 300):
                 q = urllib.parse.urlencode({"serviceKey": KEY, "resultType": "json", "basDt": basdt,
                                             "numOfRows": nrows, "pageNo": page})
                 for attempt in range(2):
                     try:
-                        with urllib.request.urlopen(url + "?" + q, timeout=60) as r:
+                        with urllib.request.urlopen(url + "?" + q, timeout=150) as r:
                             txt = r.read().decode("utf-8", "replace")
                         try:
                             body = json.loads(txt)["response"]["body"]
