@@ -96,6 +96,7 @@ def features(g):
     uv = (v * (r > 0)).rolling(20).sum(); dv = (v * (r < 0)).rolling(20).sum()
     f["udv"] = np.log((uv + 1) / (dv + 1))
     f["dd120"] = c / h.rolling(120).max() - 1; f["rec60"] = c / l.rolling(60).min() - 1
+    f["r20"] = c / c.shift(20) - 1
     f["vtr"] = np.log((v.rolling(5).mean() + 1) / (v.rolling(60).mean() + 1))
     f["fwd"] = c.shift(-H) / c - 1
     f["fmdd"] = l[::-1].rolling(H).min()[::-1].shift(-1) / c - 1  # 다음 20일 중 최저가 기준 하락폭
@@ -112,6 +113,7 @@ def main():
     # 시장(전 종목 중앙값) 대비
     for k, n in (("ret60", "rs60"), ("ret120", "rs120")):
         F[n] = F[k] - F.groupby("date")[k].transform("median")
+    F["xr20"] = F["r20"] - F.groupby("date")["r20"].transform("median")
     F["xfwd"] = F["fwd"] - F.groupby("date")["fwd"].transform("median")
     F = F[F["liq"] > 5e8]  # 하루 거래대금 5억 미만 제외
     dates = sorted(F["date"].dropna().unique())
@@ -143,7 +145,16 @@ def main():
         d["grp"] = np.where(d["pct"] >= .7, "hold", np.where(d["pct"] <= .25, "cut", "watch"))
         g = d.groupby("grp").agg(n=("xfwd", "size"), xfwd=("xfwd", "mean"), win=("xfwd", lambda x: (x > 0).mean()),
                                  big_drop=("fmdd", lambda x: (x <= -.15).mean()), fwd=("fwd", "mean"))
+        # 추세 안전장치: 60일선 아래+3개월 시장보다 10%p 약함 / 고점 대비 -20% / 20일 시장보다 10%p 약함 → 하나당 20점 감점
+        nf = ((d["d60"] < 0) & (d["rs60"] <= -.10)).astype(int) + (d["dd120"] <= -.20).astype(int) + (d["xr20"] <= -.10).astype(int)
+        s100 = (d["pct"] * 100 - 20 * nf).clip(1, 99)
+        d["grp2"] = np.where(s100 >= 70, "hold", np.where(s100 <= 25, "cut", "watch"))
+        g2 = d.groupby("grp2").agg(n=("xfwd", "size"), xfwd=("xfwd", "mean"), win=("xfwd", lambda x: (x > 0).mean()),
+                                   big_drop=("fmdd", lambda x: (x <= -.15).mean()), fwd=("fwd", "mean"))
         q = d.groupby(pd.qcut(d["pct"], 5, labels=False))["xfwd"].mean()
+        out[nm + "_guard"] = dict(groups={k: {kk: round(float(vv), 4) for kk, vv in r.items()} for k, r in g2.iterrows()},
+                                  ic=round(float(d.assign(s100=s100).groupby("date").apply(lambda g: g["s100"].rank().corr(g["xfwd"].rank())).mean()), 4))
+        p(nm + "_guard", json.dumps(out[nm + "_guard"], ensure_ascii=False))
         out[nm] = dict(groups={k: {kk: round(float(vv), 4) for kk, vv in r.items()} for k, r in g.iterrows()},
                        quintile=[round(float(x), 4) for x in q.values],
                        ic=round(float(d.groupby("date").apply(lambda g: g["sc"].rank().corr(g["xfwd"].rank())).mean()), 4))
