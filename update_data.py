@@ -21,7 +21,7 @@ URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getSto
         "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo"]
 ROOT = Path(__file__).resolve().parent
 RAW, OUT = ROOT / "raw", ROOT / "data"
-KEEP_DAYS, CHART_DAYS = 130, 130
+KEEP_DAYS, CHART_DAYS = 140, 140
 ROWS = [1000]
 
 
@@ -113,28 +113,49 @@ def sma(a, n, i):
     return sum(a[i - n + 1:i + 1]) / n
 
 
-def judge(bars, mk=0.0):
-    """index.html 의 judge() 와 같은 규칙"""
-    C = [b[4] for b in bars]; Hi = [b[2] for b in bars]; V = [b[5] for b in bars]; L = len(C) - 1
-    if L < 65:
+# 백테스트(backtest/result.json)로 정한 지표 비중. 음수 = 값이 클수록 위험
+W = json.loads((ROOT / "backtest" / "result.json").read_text("utf-8"))["weights"] if (ROOT / "backtest" / "result.json").exists() else {}
+
+
+def feats(bars):
+    """backtest/bt.py 의 features() 와 같은 정의 (마지막 날 값)"""
+    C = [b[4] for b in bars]; Hh = [b[2] for b in bars]; Ll = [b[3] for b in bars]; V = [float(b[5]) for b in bars]
+    L = len(C) - 1
+    if L < 121:
         return None
-    c, m20, m60, m20p = C[L], sma(C, 20, L), sma(C, 60, L), sma(C, 20, L - 5)
-    v5, v20 = sma(V, 5, L), sma(V, 20, L)
-    vr = v5 / v20 if v20 else 1
-    gc = None
-    for i in range(L, L - 30, -1):
-        if sma(C, 20, i) > sma(C, 60, i) and sma(C, 20, i - 1) <= sma(C, 60, i - 1):
-            gc = L - i
-            break
-    up, arr, slope, c60 = c >= m20, m20 > m60, m20 > m20p, c >= m60
-    r20 = (c / C[L - 20] - 1) * 100
-    rel = r20 - mk
-    v = 0 if (up and arr and slope) else 2 if ((not up) and (not slope) and ((not arr) or (not c60))) else 1
-    fault = "종목" if rel <= -5 else "시장" if mk <= -3 else "둘다"
-    gap = (c / m20 - 1) * 100
-    pull = gc is not None and gc <= 25 and -2 <= gap <= 4
-    return dict(v=v, vr=round(vr, 2), gc=gc, gap=round(gap, 2), pull=pull, rel=round(rel, 1), f=fault,
-                c=c, chg=round((c / C[L - 1] - 1) * 100, 2))
+    r = [0.0] + [C[i] / C[i - 1] - 1 for i in range(1, L + 1)]
+    m20, m60, m120 = sma(C, 20, L), sma(C, 60, L), sma(C, 120, L)
+    a = 1 / 14; ag = al = 0.0
+    for i in range(1, L + 1):
+        ag = ag + a * (max(r[i], 0) - ag) if i > 1 else max(r[i], 0)
+        al = al + a * (max(-r[i], 0) - al) if i > 1 else max(-r[i], 0)
+    rsi = 100 - 100 / (1 + ag / al) if al > 0 else 100
+    rr = r[L - 19:L + 1]; mu = sum(rr) / 20
+    vola = (sum((x - mu) ** 2 for x in rr) / 19) ** .5
+    uv = sum(V[i] for i in range(L - 19, L + 1) if r[i] > 0); dv = sum(V[i] for i in range(L - 19, L + 1) if r[i] < 0)
+    import math
+    return dict(ret60=C[L] / C[L - 60] - 1, d20=C[L] / m20 - 1, d60=C[L] / m60 - 1, d120=C[L] / m120 - 1, ma2060=m20 / m60 - 1,
+                rsi=rsi, vola=vola, udv=math.log((uv + 1) / (dv + 1)), dd120=C[L] / max(Hh[L - 119:L + 1]) - 1,
+                rec60=C[L] / min(Ll[L - 59:L + 1]) - 1, r20=C[L] / C[L - 20] - 1, m20=m20, m60=m60, c=C[L],
+                chg=C[L] / C[L - 1] - 1)
+
+
+def score_all(F):
+    """F: {code: feats}. 그날 전 종목 안에서 순위(0~1)로 바꿔 비중을 곱해 더함 → 점수 백분위"""
+    codes = list(F)
+    med = sorted(F[c]["ret60"] for c in codes)[len(codes) // 2]
+    for c in codes:
+        F[c]["rs60"] = F[c]["ret60"] - med
+    pr = {}
+    for k in W:
+        order = sorted(codes, key=lambda c: F[c][k])
+        n = len(order)
+        for i, c in enumerate(order):
+            pr.setdefault(c, {})[k] = (i + 1) / n
+    sc = {c: sum(W[k] * (pr[c][k] - .5) for k in W) for c in codes}
+    order = sorted(codes, key=lambda c: sc[c])
+    pct = {c: (i + 1) / len(order) for i, c in enumerate(order)}
+    return pct, pr
 
 
 def build():
@@ -146,25 +167,27 @@ def build():
     (OUT / "s").mkdir(parents=True, exist_ok=True)
     for p in (OUT / "s").glob("*.json"):
         p.unlink()
-    allbars = {}
-    r20s = []
+    allbars, F = {}, {}
     for code in latest:
         bars = [[d, *day[code][:5]] for d, day in days if code in day][-CHART_DAYS:]
-        allbars[code] = bars
-        if len(bars) > 66:
-            r20s.append((bars[-1][4] / bars[-21][4] - 1) * 100)
-    r20s.sort()
-    mk20 = r20s[len(r20s) // 2] if r20s else 0.0
+        f = feats(bars)
+        if f:
+            allbars[code], F[code] = bars, f
+    pct, pr = score_all(F)
+    r20s = sorted(F[c]["r20"] for c in F)
+    mk20 = r20s[len(r20s) // 2] * 100 if r20s else 0.0
     items = []
     for code, (_, _, _, _, _, name, mkt) in latest.items():
-        bars = allbars[code]
-        j = judge(bars, mk20)
-        if not j:
+        if code not in F:
             continue
+        f, bars = F[code], allbars[code]
+        v = 0 if pct[code] >= .7 else 2 if pct[code] <= .25 else 1
         (OUT / "s" / f"{code}.json").write_text(
             json.dumps([[b[0], b[1], b[2], b[3], b[4], int(b[5])] for b in bars], separators=(",", ":")), "utf-8")
-        items.append({"c": code, "n": name, "m": mkt, "p": j["c"], "r": j["chg"], "v": j["v"],
-                      "vr": j["vr"], "gc": j["gc"], "gap": j["gap"], "pull": j["pull"], "rel": j["rel"], "f": j["f"]})
+        items.append({"c": code, "n": name, "m": mkt, "p": f["c"], "r": round(f["chg"] * 100, 2), "v": v,
+                      "sc": round(pct[code], 3), "rel": round(f["r20"] * 100 - mk20, 1),
+                      "k": {k: round(pr[code][k], 3) for k in W},
+                      "x": {k: round(f[k], 4) for k in ("rs60", "d60", "rsi", "vola", "dd120", "rec60", "udv", "r20")}})
     (OUT / "index.json").write_text(json.dumps({"asof": latest_date, "mk20": round(mk20, 2), "items": items}, ensure_ascii=False,
                                                separators=(",", ":")), "utf-8")
     print(f"완료: {latest_date} 기준 {len(items)}종목")

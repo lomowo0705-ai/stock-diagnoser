@@ -18,9 +18,9 @@ html.free{color-scheme:light;--cut:#C2410C;--bg:#F3EFE7;--card:#FFFFFF;--line:#E
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
 main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:8px 2px 14px}
-h1{font-size:28px;color:var(--gold);line-height:1.1;margin:0;letter-spacing:-.02em}
+h1{font-size:25px;white-space:nowrap;color:var(--gold);line-height:1.1;margin:0;letter-spacing:-.02em}
 .when{font-size:13px;color:var(--sub);text-align:right}
-.sample{display:inline-block;background:var(--mid);color:#10241E;border-radius:6px;padding:1px 7px;font-weight:700;margin-top:4px}
+.sample{display:inline-block;font-size:12px;white-space:nowrap;background:var(--mid);color:#10241E;border-radius:6px;padding:1px 7px;font-weight:700;margin-top:4px}
 section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
 h2{font-size:17px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
 h2 small{font-size:13px;color:var(--sub);font-weight:500}
@@ -109,6 +109,7 @@ footer{font-size:12.5px;color:var(--sub);line-height:1.6;padding:6px 4px}
   <p class="mkh" id="mkh"></p>
   <div class="bar" id="mkbar"></div>
   <div class="mk" id="mk"></div>
+  <p class="note" id="ver"></p>
 </section>
 
 <section>
@@ -138,49 +139,60 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fmt=n=>Math.round(n).toLocaleString('ko-KR');
 const pct=n=>(n>0?'+':'')+n.toFixed(2)+'%';
 const V=['안전','주의','위험'];
-let MK20=0; // 시장(전 종목) 최근 20거래일 등락률 중앙값
+let MK20=0; // 시장(전 종목) 최근 20거래일 등락률 중앙값(%)
+const W={"rs60": -0.07284345047923324, "d60": -0.09840255591054316, "ma2060": -0.07683706070287541, "d120": -0.06405750798722046, "rsi": -0.0940894568690096, "vola": -0.21964856230031954, "udv": -0.10686900958466455, "dd120": 0.0988817891373802, "rec60": -0.168370607028754}; // backtest/result.json 비중 (음수 = 값이 클수록 위험)
+let VERIFY=null;
 
-/* ---------- 판정 규칙 (update_data.py 와 동일) ---------- */
+/* ---------- 지표 (update_data.py / backtest 와 같은 정의) ---------- */
 const sma=(a,n,i)=>{if(i<n-1)return null;let s=0;for(let k=i-n+1;k<=i;k++)s+=a[k];return s/n};
-function judge(bars,mk=MK20){
-  const C=bars.map(b=>b[4]),Hi=bars.map(b=>b[2]),Vo=bars.map(b=>b[5]),L=C.length-1;
-  if(L<65)return null;
-  const c=C[L],m20=sma(C,20,L),m60=sma(C,60,L),m20p=sma(C,20,L-5);
-  const v5=sma(Vo,5,L),v20=sma(Vo,20,L),vr=v20?v5/v20:1;
-  let gc=null;
-  for(let i=L;i>L-30;i--){const a=sma(C,20,i),b=sma(C,60,i),a0=sma(C,20,i-1),b0=sma(C,60,i-1);if(a>b&&a0<=b0){gc=L-i;break}}
-  const up=c>=m20,arr=m20>m60,slope=m20>m20p,c60=c>=m60;
-  let dvs=0,dn=0,uvs=0,un=0;for(let i=L-9;i<=L;i++){if(C[i]<C[i-1]){dvs+=Vo[i];dn++}else{uvs+=Vo[i];un++}}
-  const dv=(dn&&un)?(dvs/dn)/(uvs/un):(dn?2:0.5);
-  const r20=(c/C[L-20]-1)*100,rel=r20-mk;
-  let hi=0;for(let i=L-59;i<=L;i++)hi=Math.max(hi,Hi[i]);const dd=(c/hi-1)*100;
-  const v=(up&&arr&&slope)?0:(!up&&!slope&&(!arr||!c60))?2:1;
-  const fault=rel<=-5?'종목':mk<=-3?'시장':'둘다';
-  const gap=(c/m20-1)*100;
-  const pull=gc!==null&&gc<=25&&gap>=-2&&gap<=4;
-  const burden=gap>=12;
-  return{v,m20,m60,vr,gc,gap,pull,burden,up,arr,slope,c60,dv,r20,rel,mk,dd,fault,chg:(c/C[L-1]-1)*100,c};
+function feats(bars){
+  const C=bars.map(b=>b[4]),Hh=bars.map(b=>b[2]),Ll=bars.map(b=>b[3]),Vo=bars.map(b=>+b[5]),L=C.length-1;
+  if(L<121)return null;
+  const r=[0];for(let i=1;i<=L;i++)r.push(C[i]/C[i-1]-1);
+  const m20=sma(C,20,L),m60=sma(C,60,L),m120=sma(C,120,L);
+  let ag=0,al=0;for(let i=1;i<=L;i++){const g=Math.max(r[i],0),l=Math.max(-r[i],0);if(i===1){ag=g;al=l}else{ag+=(g-ag)/14;al+=(l-al)/14}}
+  const rsi=al>0?100-100/(1+ag/al):100;
+  const rr=r.slice(L-19,L+1),mu=rr.reduce((x,y)=>x+y,0)/20,vola=Math.sqrt(rr.reduce((x,y)=>x+(y-mu)**2,0)/19);
+  let uv=0,dv=0;for(let i=L-19;i<=L;i++){if(r[i]>0)uv+=Vo[i];else if(r[i]<0)dv+=Vo[i]}
+  return{ret60:C[L]/C[L-60]-1,d20:C[L]/m20-1,d60:C[L]/m60-1,d120:C[L]/m120-1,ma2060:m20/m60-1,rsi,vola,udv:Math.log((uv+1)/(dv+1)),
+    dd120:C[L]/Math.max(...Hh.slice(L-119,L+1))-1,rec60:C[L]/Math.min(...Ll.slice(L-59,L+1))-1,r20:C[L]/C[L-20]-1,m20,m60,c:C[L],chg:C[L]/C[L-1]-1};
 }
+function scoreAll(F){ // F:{code:feats} → {pct, pr}
+  const codes=Object.keys(F),med=codes.map(c=>F[c].ret60).sort((a,b)=>a-b)[codes.length>>1];
+  codes.forEach(c=>F[c].rs60=F[c].ret60-med);
+  const pr={};Object.keys(W).forEach(k=>{const o=[...codes].sort((a,b)=>F[a][k]-F[b][k]);o.forEach((c,i)=>{(pr[c]=pr[c]||{})[k]=(i+1)/o.length})});
+  const sc={};codes.forEach(c=>sc[c]=Object.keys(W).reduce((s,k)=>s+W[k]*(pr[c][k]-.5),0));
+  const o=[...codes].sort((a,b)=>sc[a]-sc[b]),pct={};o.forEach((c,i)=>pct[c]=(i+1)/o.length);
+  return{pct,pr};
+}
+const vOf=p=>p>=.7?0:p<=.25?2:1;
 const sg=n=>(n>0?'+':'')+n.toFixed(1)+'%';
-function reasons(j){
-  return[
-   [j.up,j.up?'주가가 20일선 위에 있어요':`주가가 20일선(${fmt(j.m20)}원) 아래로 내려왔어요`],
-   [j.arr&&j.c60,j.arr?(j.c60?'20일선이 60일선 위, 정배열 흐름이에요':'정배열이지만 주가가 60일선 아래로 밀렸어요'):'20일선이 60일선 아래, 역배열 흐름이에요'],
-   [j.dv<1.2,j.dv>=1.2?`떨어지는 날 거래량이 오르는 날의 ${j.dv.toFixed(1)}배, 매물이 나오는 중이에요`:`오르는 날 거래량이 더 많아요 (떨어지는 날의 ${(1/Math.max(j.dv,.01)).toFixed(1)}배)`],
-   [j.rel>-5,`최근 20일 이 종목 ${sg(j.r20)}, 시장 ${sg(j.mk)} → ${j.rel>=0?'시장보다 강해요':j.rel>-5?'시장과 비슷해요':'시장보다 '+Math.abs(j.rel).toFixed(1)+'%p 약해요'}`],
-   [j.dd>-15,`최근 60일 고점 대비 ${sg(j.dd)}`]
-  ];
+const top=q=>`전 종목 중 상위 ${Math.max(1,Math.round((1-q)*100))}%`;
+const FT={
+  vola:(x,q)=>[`하루 평균 변동폭 ±${(x.vola*100).toFixed(1)}%`,q>.5?`흔들림이 큰 편이에요 (${top(q)})`:'흔들림이 작은 편이에요'],
+  rec60:(x,q)=>[`60일 저점 대비 ${sg(x.rec60*100)}`,q>.5?'짧은 기간에 급하게 올라온 편이에요':'저점에서 급하게 튀지 않았어요'],
+  rsi:(x,q)=>[`RSI ${Math.round(x.rsi)}`,x.rsi>=70?'단기 과열권이에요':x.rsi<=30?'단기 침체권이에요':'과열도 침체도 아니에요'],
+  udv:(x,q)=>['',q>.5?'오르는 날에만 거래가 몰려 있어요 (단기 매수 쏠림)':'거래가 한쪽으로 쏠리지 않았어요'],
+  d60:(x,q)=>[`60일선과 거리 ${sg(x.d60*100)}`,q>.6?'60일선 위로 많이 떠 있어요':'60일선과 거리가 무난해요'],
+  rs60:(x,q)=>[`최근 3개월 시장 대비 ${sg(x.rs60*100)}p`,q>.6?'시장보다 훨씬 많이 올라 되돌림 위험이 있어요':'시장 대비 과하게 오르지 않았어요'],
+  dd120:(x,q)=>[`120일 고점 대비 ${sg(x.dd120*100)}`,q<.4?'고점에서 많이 빠진 상태예요':'고점 근처를 지키고 있어요'],
+  ma2060:(x,q)=>['',q>.6?'단기 이동평균이 급하게 벌어졌어요':'이동평균 간격이 무난해요'],
+  d120:(x,q)=>['',q>.6?'120일선 위로 많이 떠 있어요':'120일선과 거리가 무난해요']
+};
+function reasons(it){ // 위험 기여가 큰 순서
+  const k=it.k||{},x=it.x||{};
+  return Object.keys(W).filter(f=>FT[f]&&k[f]!=null&&(f!=='rs60'||x.rs60!=null)).map(f=>{const con=W[f]*(k[f]-.5);const [a,b]=FT[f](x,k[f]);return{con,ok:con>=0,t:a?`${b} · ${a}`:b}})
+    .sort((a,b)=>a.con-b.con).slice(0,5);
 }
-function summary(j){
-  let t;
-  if(j.v===0)t=`지금은 위험 신호가 없어요. 20일선과 60일선 위에서 정배열로 올라가는 중이고, 20일선(${fmt(j.m20)}원)이 지지선이에요.`;
-  else if(j.v===1)t=j.up?`20일선은 되찾았지만 추세가 아직 확실하지 않아요. 20일선(${fmt(j.m20)}원) 지지를 지켜보세요.`:`20일선 아래로 내려왔지만 큰 추세는 아직 살아 있어요. 20일선(${fmt(j.m20)}원)을 다시 넘는지 지켜보세요.`;
-  else t=`위험 신호가 켜졌어요. 추세가 꺾인 상태라, 반등이 오면 20일선 ${fmt(j.m20)}원 부근(지금보다 ${sg(j.m20/j.c*100-100)})이 정리를 고민할 가격대예요.`;
-  if(j.v===2)t+=j.fault==='종목'?' 시장보다 이 종목이 더 약해서, 종목 탓이 커요.':j.fault==='시장'?' 시장 전체가 빠진 영향이 커서, 시장 탓이 커요.':'';
-  if(j.burden&&j.v!==2)t+=` 다만 20일선과 거리가 ${j.gap.toFixed(1)}%로 벌어져 단기 가격 부담이 있어요.`;
+const NM={vola:'흔들림(변동성)',rec60:'저점 대비 급반등',rsi:'단기 과열',udv:'매수 쏠림',d60:'60일선 이격',rs60:'시장 대비 급등',dd120:'고점 대비 하락',ma2060:'단기 급등',d120:'120일선 이격'};
+function summary(it,m20,c){
+  const rs=reasons(it).filter(r=>!r.ok);const names=Object.keys(W).map(f=>({f,con:W[f]*(((it.k||{})[f]??.5)-.5)})).filter(o=>o.con<0).sort((a,b)=>a.con-b.con).slice(0,2).map(o=>NM[o.f]);
+  let t=it.v===0?'지금은 위험 신호가 적어요. 흔들림, 과열, 급반등 지표가 전 종목 중 안정적인 편이에요.':
+        it.v===1?`위험 신호가 일부 있어요${names.length?` (${names.join(', ')})`:''}. 아래 항목을 지켜보세요.`:
+        `위험 신호가 많아요 (${names.join(', ')}). 지난 1년 검증에서 이런 종목은 다음 한 달 안에 크게 흔들린 경우가 많았어요.`;
+  if(m20)t+=c<m20?` 반등이 오면 20일선 ${fmt(m20)}원 부근이 정리를 고민할 가격대예요.`:` 20일선 ${fmt(m20)}원 아래로 내려가면 정리를 고민할 자리예요.`;
   return t;
 }
-function medR20(list){const a=list.map(x=>x).sort((x,y)=>x-y);return a.length?a[a.length>>1]:0}
 
 /* ---------- 샘플 데이터 (실제 데이터 파일이 없을 때만 사용) ---------- */
 const SAMPLE=[['005930','삼성전자','KOSPI',72000],['000660','SK하이닉스','KOSPI',198000],['005380','현대차','KOSPI',231000],['373220','LG에너지솔루션','KOSPI',372000],['207940','삼성바이오로직스','KOSPI',985000],['035420','NAVER','KOSPI',214000],['035720','카카오','KOSPI',41500],['000270','기아','KOSPI',98700],['068270','셀트리온','KOSPI',181000],['105560','KB금융','KOSPI',96400],['055550','신한지주','KOSPI',55300],['012330','현대모비스','KOSPI',262000],['066570','LG전자','KOSPI',88200],['051910','LG화학','KOSPI',296000],['006400','삼성SDI','KOSPI',258000],['034020','두산에너빌리티','KOSPI',26500],['012450','한화에어로스페이스','KOSPI',512000],['329180','HD현대중공업','KOSPI',318000],['042660','한화오션','KOSPI',71800],['015760','한국전력','KOSPI',24300],['086790','하나금융지주','KOSPI',67800],['017670','SK텔레콤','KOSPI',56100],['010130','고려아연','KOSPI',845000],['011200','HMM','KOSPI',19800],['247540','에코프로비엠','KOSDAQ',118000],['086520','에코프로','KOSDAQ',61200],['196170','알테오젠','KOSDAQ',356000],['028300','HLB','KOSDAQ',64900],['058470','리노공업','KOSDAQ',198500],['277810','레인보우로보틱스','KOSDAQ',172000],['263750','펄어비스','KOSDAQ',38450],['041510','에스엠','KOSDAQ',87600],['035900','JYP Ent.','KOSDAQ',63500],['145020','휴젤','KOSDAQ',291000],['214150','클래시스','KOSDAQ',52800],['039030','이오테크닉스','KOSDAQ',143200],['240810','원익IPS','KOSDAQ',27650],['403870','HPSP','KOSDAQ',29900]];
@@ -208,10 +220,13 @@ async function load(){
     const r=await fetch('data/index.json',{cache:'no-store'});if(!r.ok)throw 0;
     const j=await r.json();DB={asof:j.asof,sample:false};LIST=j.items;MK20=j.mk20||0;
   }catch(e){
-    DB=makeSample();
-    MK20=medR20(Object.values(DB.stocks).map(s=>{const C=s.bars.map(b=>b[4]);return(C[C.length-1]/C[C.length-21]-1)*100}));
-    LIST=Object.values(DB.stocks).map(s=>{const j=judge(s.bars);cache[s.c]=s.bars;return{c:s.c,n:s.n,m:s.m,p:j.c,r:j.chg,v:j.v,vr:j.vr,gc:j.gc,gap:j.gap,pull:j.pull,rel:+j.rel.toFixed(1),f:j.fault}});
+    DB=makeSample();const F={};
+    Object.values(DB.stocks).forEach(s=>{cache[s.c]=s.bars;const f=feats(s.bars);if(f)F[s.c]=f});
+    const {pct,pr}=scoreAll(F);const r20=Object.values(F).map(f=>f.r20*100).sort((a,b)=>a-b);MK20=r20[r20.length>>1];
+    LIST=Object.values(DB.stocks).filter(s=>F[s.c]).map(s=>{const f=F[s.c];return{c:s.c,n:s.n,m:s.m,p:f.c,r:+(f.chg*100).toFixed(2),v:vOf(pct[s.c]),sc:pct[s.c],rel:+(f.r20*100-MK20).toFixed(1),k:pr[s.c],
+      x:{rs60:f.rs60,d60:f.d60,rsi:f.rsi,vola:f.vola,dd120:f.dd120,rec60:f.rec60,udv:f.udv,r20:f.r20}}});
   }
+  try{const r=await fetch('backtest/result.json',{cache:'no-store'});if(r.ok)VERIFY=(await r.json()).perf.test.groups}catch(e){}
 }
 async function bars(code){
   if(cache[code])return cache[code];
@@ -246,16 +261,17 @@ function drawChart(svg,b){
 let cur=null;
 async function show(code){
   const it=byCode(code);if(!it)return;cur=code;$('#q').value=it.n;$('#sug').hidden=true;
-  const b=await bars(code),j=judge(b);if(!j){$('#res').innerHTML='<p class="empty">상장 기간이 짧아 아직 진단할 수 없어요.</p>';return}
-  const tags=[j.pull&&'<span class="tag t0">첫 눌림 구간</span>',j.gc!==null&&`<span class="tag t1">골든크로스 ${j.gc}일 전</span>`,j.burden&&j.v!==2&&'<span class="tag t1">단기 가격 부담</span>',j.v===2&&`<span class="tag t2">${j.fault==='종목'?'종목 탓':j.fault==='시장'?'시장 탓':'시장·종목 함께 약세'}</span>`,j.v===2&&`<span class="tag t2">정리 고민 가격 ${fmt(j.m20)}원</span>`].filter(Boolean).join('');
+  const b=await bars(code);const C=b.map(x=>x[4]),L=C.length-1,m20=sma(C,20,L),m60=sma(C,60,L);
+  const fault=it.v===2?(it.rel<=-5?'종목 탓 (시장보다 약함)':MK20<=-3?'시장 탓 (시장 전체 약세)':''):'';
+  const tags=[`<span class="tag t${it.v}">안정 점수 ${Math.round(it.sc*100)}점</span>`,fault&&`<span class="tag t2">${fault}</span>`].filter(Boolean).join('');
   $('#res').innerHTML=`
    <div class="top"><div><div class="nm">${esc(it.n)}</div><div class="cd">${esc(it.c)} · ${it.m==='KOSPI'?'코스피':'코스닥'}</div></div>
-   <div class="px">${fmt(j.c)}원<small class="${j.chg>=0?'u':'d'}">${pct(j.chg)}</small></div></div>
-   <div class="verdict"><span class="badge b${j.v}">${V[j.v]}</span><div><div class="summary">${esc(summary(j))}</div></div></div>
-   ${tags?`<div class="tags">${tags}</div>`:''}
+   <div class="px">${fmt(it.p)}원<small class="${it.r>=0?'u':'d'}">${pct(it.r)}</small></div></div>
+   <div class="verdict"><span class="badge b${it.v}">${V[it.v]}</span><div class="summary">${esc(summary(it,m20,it.p))}</div></div>
+   <div class="tags">${tags}</div>
    <svg id="chart" role="img" aria-label="${esc(it.n)} 일봉 차트와 20일선, 60일선, 거래량"></svg>
-   <div class="legend"><span><b style="background:var(--ma20)"></b>20일선 ${fmt(j.m20)}</span><span><b style="background:var(--ma60)"></b>60일선 ${fmt(j.m60)}</span></div>
-   <ul class="why">${reasons(j).map(([ok,t])=>`<li><i class="${ok?'t0':'t2'}">${ok?'✓':'·'}</i>${esc(t)}</li>`).join('')}</ul>
+   <div class="legend"><span><b style="background:var(--ma20)"></b>20일선 ${fmt(m20)}</span><span><b style="background:var(--ma60)"></b>60일선 ${fmt(m60)}</span></div>
+   <ul class="why">${reasons(it).map(r=>`<li><i class="${r.ok?'t0':'t2'}">${r.ok?'✓':'!'}</i>${esc(r.t)}</li>`).join('')}<li><i class="t1">·</i>${esc(`최근 20일 이 종목 ${sg(it.rel+MK20)}, 시장 ${sg(MK20)}`)}</li></ul>
    <button class="add" id="addcur">${mine().includes(code)?'내 종목에 담겨 있어요':'내 종목에 담기'}</button>`;
   const svg=$('#chart');drawChart(svg,b);
   if(window._ro)window._ro.disconnect();window._ro=new ResizeObserver(()=>drawChart(svg,b));window._ro.observe(svg);
@@ -282,14 +298,13 @@ function renderMarket(){
   $('#mkn').textContent=`전 종목 ${fmt(n)}개 기준`;
   $('#mkbar').innerHTML=cnt.map((c,i)=>`<div class="b${i}" style="width:${c/n*100}%"></div>`).join('');
   $('#mk').innerHTML=V.map((v,i)=>`<div>${v}<b class="t${i}">${Math.round(cnt[i]/n*100)}%</b></div>`).join('');
-  const p0=cnt[0]/n,p2=cnt[2]/n,lab=p2>=.45?['조심해야 할 장',2]:p0>=.4?['비교적 편한 장',0]:['종목별로 갈리는 장',1];
+  const up=LIST.filter(s=>s.r>0).length/n,lab=MK20<=-3?['조심해야 할 장',2]:MK20>=3&&up>=.5?['비교적 편한 장',0]:['종목별로 갈리는 장',1];
   $('#mkh').innerHTML=`오늘은 <b class="t${lab[1]}">${lab[0]}</b>이에요 <small>(시장 최근 20일 ${sg(MK20)})</small>`;
+  if(VERIFY&&VERIFY.cut&&VERIFY.hold)$('#ver').innerHTML=`<b>검증 결과 (지난 1년, 전 종목)</b><br>위험 판정 종목이 다음 한 달 안에 15% 넘게 빠진 비율 <b class="t2">${Math.round(VERIFY.cut.big_drop*100)}%</b>, 안전 판정은 <b class="t0">${Math.round(VERIFY.hold.big_drop*100)}%</b><br>다음 한 달 시장보다 잘 버틴 비율: 위험 ${Math.round(VERIFY.cut.win*100)}%, 안전 ${Math.round(VERIFY.hold.win*100)}%`;
 }
 const TABS=[
-  {k:'pull',t:'첫 눌림 구간',d:'20일선이 60일선을 뚫고 올라간 뒤 처음으로 20일선 근처까지 내려온 종목이에요.',f:s=>s.pull,o:(a,b)=>a.gc-b.gc,val:s=>`골든크로스 ${s.gc}일 전`},
-  {k:'vol',t:'거래량 급증',d:'최근 5일 거래량이 20일 평균보다 크게 늘어난 안전 판정 종목이에요.',f:s=>s.v===0&&s.vr>=1.2,o:(a,b)=>b.vr-a.vr,val:s=>`평균의 ${s.vr.toFixed(1)}배`},
-  {k:'rs',t:'시장보다 강한 종목',d:'안전 판정 중 최근 20일 시장보다 강하게 버틴 종목이에요.',f:s=>s.v===0&&s.rel>0,o:(a,b)=>b.rel-a.rel,val:s=>`시장 대비 +${s.rel.toFixed(1)}%p`},
-  {k:'gc',t:'새 골든크로스',d:'최근 10거래일 안에 20일선이 60일선 위로 올라선 종목이에요.',f:s=>s.gc!==null&&s.gc<=10,o:(a,b)=>a.gc-b.gc,val:s=>`${s.gc}일 전`}
+  {k:'sc',t:'안정 점수 상위',d:'흔들림·과열·급반등 위험이 가장 낮게 나온 종목이에요.',f:s=>s.v===0,o:(a,b)=>b.sc-a.sc,val:s=>`${Math.round(s.sc*100)}점`},
+  {k:'rs',t:'시장보다 강한 안전 종목',d:'안전 판정 중 최근 20일 시장보다 강하게 버틴 종목이에요.',f:s=>s.v===0&&s.rel>0,o:(a,b)=>b.rel-a.rel,val:s=>`시장 대비 +${s.rel.toFixed(1)}%p`}
 ];
 let tab=0,mkt='KOSPI';
 function renderRank(){
@@ -322,11 +337,11 @@ $('#myq').addEventListener('keydown',e=>{if(e.key==='Enter')myAdd()});
 /* ---------- 시작 ---------- */
 (async()=>{
   $('#title').textContent=CONFIG.title;document.title=CONFIG.title;
-  $('#foot').innerHTML=`${BRAND} 선물<br>투자 결과에 따라 원금 손실이 발생할 수 있습니다. 진단 결과는 20일선·60일선·거래량·시장 대비 등락률 등 공개된 시세를 정해진 규칙으로 계산한 것으로, 전일 종가를 기준으로 하루 한 번 갱신됩니다.<br>시세 출처: 공공데이터포털 「금융위원회_주식시세정보」 (공공누리 제4유형)`;
+  $('#foot').innerHTML=`${BRAND} 선물<br>투자 결과에 따라 원금 손실이 발생할 수 있습니다. 진단 결과는 변동성·과열·급반등·거래량·이동평균·시장 대비 등락률 등 공개된 시세 지표를 과거 3년 데이터로 정한 비중에 따라 계산한 것으로, 전일 종가를 기준으로 하루 한 번 갱신됩니다.<br>시세 출처: 공공데이터포털 「금융위원회_주식시세정보」 (공공누리 제4유형)`;
   await load();
   const d=DB.asof;$('#asof').textContent=`${d.slice(0,4)}.${d.slice(4,6)}.${d.slice(6)}`;$('#samp').hidden=!DB.sample;
   renderMine();renderMarket();renderRank();
-  const first=LIST.find(s=>s.pull)||LIST[0];show(first.c);
+  const first=LIST.find(s=>s.v===0)||LIST[0];show(first.c);
 })();
 }
 </script>
