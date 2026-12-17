@@ -105,6 +105,22 @@ def sync_raw():
                 if not have and misses > 15:
                     break
         d -= dt.timedelta(days=1)
+    # 중간에 끊겨서 과거 날짜가 모자라면 오래된 쪽으로 채움
+    have = sorted(p.stem for p in RAW.glob("*.json"))
+    if have and len(have) < KEEP_DAYS:
+        d = dt.datetime.strptime(have[0], "%Y%m%d").date() - dt.timedelta(days=1)
+        got, misses = len(have), 0
+        while got < KEEP_DAYS and misses <= 15:
+            if d.weekday() < 5:
+                s = d.strftime("%Y%m%d")
+                day = fetch_day(s)
+                if day:
+                    (RAW / f"{s}.json").write_text(json.dumps(day, ensure_ascii=False, separators=(",", ":")), "utf-8")
+                    got += 1; misses = 0
+                    print("과거 채움", s, len(day), "종목")
+                else:
+                    misses += 1
+            d -= dt.timedelta(days=1)
     for p in sorted(RAW.glob("*.json"))[:-KEEP_DAYS]:
         p.unlink()
 

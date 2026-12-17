@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - id: fetch
-        run: python update_data.py
+        run: python -u update_data.py
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
       # 키 오류 등으로 실패해도 매일 기록을 남겨, 60일 무활동 자동중지를 막습니다.
