@@ -1,0 +1,23 @@
+name: 시세 API 점검
+on: { workflow_dispatch: {} }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          python3 - <<'P'
+          import os,urllib.request,urllib.parse,urllib.error,time
+          K=os.environ["K"].strip()
+          K=urllib.parse.unquote(K) if "%" in K else K
+          base="https://apis.data.go.kr/1160100/"
+          for path in ["GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3","GetStockSecuritiesInfoService_V3/getStockPriceInfo","GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2","service/GetStockSecuritiesInfoService/getStockPriceInfo"]:
+              q=urllib.parse.urlencode({"serviceKey":K,"resultType":"json","basDt":"20261216","numOfRows":5,"pageNo":1})
+              t=time.time()
+              try:
+                  with urllib.request.urlopen(base+path+"?"+q,timeout=25) as r: print(path,"OK",r.status,round(time.time()-t,1),"s",r.read()[:300])
+              except urllib.error.HTTPError as e: print(path,"HTTP",e.code,round(time.time()-t,1),"s",e.read()[:200])
+              except Exception as e: print(path,"ERR",type(e).__name__,round(time.time()-t,1),"s",e)
+          P
+        env:
+          K: ${{ secrets.DATA_GO_KR_KEY }}
