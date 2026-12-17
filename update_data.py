@@ -17,7 +17,9 @@ if "%" in KEY:  # Encoding 키를 넣어도 되도록 풀어서 사용
     KEY = urllib.parse.unquote(KEY)
 print(f"[키 점검] 길이 {len(KEY)}, 끝 2자 형태 {'=' if KEY.endswith('=') else '기타'}, 공백 포함 {any(c.isspace() for c in KEY)}, 특수문자 {sorted(set(c for c in KEY if not c.isalnum()))}")
 # 포털 안내상 최신 주소(V2). 안 되면 예전 주소로 자동 재시도합니다.
-URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2",
+URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3",
+        "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V3/getStockPriceInfo",
+        "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2",
         "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo"]
 ROOT = Path(__file__).resolve().parent
 RAW, OUT = ROOT / "raw", ROOT / "data"
@@ -41,15 +43,15 @@ def fetch_day(basdt):
                         try:
                             body = json.loads(txt)["response"]["body"]
                         except Exception:
-                            errs.append(f"{url.split('/')[-2]} rows={nrows}: 응답 형식 이상: {txt[:300]}")
+                            errs.append(f"{'/'.join(url.split('/')[-2:])} rows={nrows}: 응답 형식 이상: {txt[:300]}")
                             break
                         ROWS[0] = nrows
                         break
                     except urllib.error.HTTPError as e:
-                        errs.append(f"{url.split('/')[-2]} rows={nrows}: HTTP {e.code} {e.read()[:300]!r}")
+                        errs.append(f"{'/'.join(url.split('/')[-2:])} rows={nrows}: HTTP {e.code} {e.read()[:300]!r}")
                         break
                     except Exception as e:
-                        errs.append(f"{url.split('/')[-2]} rows={nrows}: {e}")
+                        errs.append(f"{'/'.join(url.split('/')[-2:])} rows={nrows}: {e}")
                         time.sleep(3)
                 if body is not None: break
             if body is not None: break
