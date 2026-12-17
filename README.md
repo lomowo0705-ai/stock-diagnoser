@@ -29,3 +29,7 @@
 3. Actions 탭 → "진단기 데이터 갱신" → Run workflow (첫 실행은 130일치를 받아서 몇 분 걸림)
 4. Settings → Pages → Branch `main` / root 저장 → 나오는 주소가 진단기 링크
    (Pages는 공개 저장소에서 무료. 비공개로 두려면 Cloudflare Pages나 Netlify에 연결)
+
+## 오래 쓰려면 (두 가지만 챙기면 됩니다)
+1. **자동 중지 방지**: GitHub는 60일 동안 저장소에 변화가 없으면 예약 실행을 멈춥니다. 갱신 작업이 매일(평일) `data/heartbeat.txt`를 커밋하므로, 시세 키에 문제가 있는 날에도 기록이 남아 멈추지 않습니다. `heartbeat.txt`에 `fetch=failure`가 계속 찍히면 키를 확인하세요.
+2. **인증키 활용기간**: 공공데이터포털 개발계정은 활용기간(보통 2년)이 있습니다. 마이페이지 → 데이터활용 → 개발계정에서 만료일을 확인하고, 만료 전에 **연장 신청**만 누르면 같은 키를 계속 씁니다. 키가 바뀌면 GitHub Settings → Secrets → `DATA_GO_KR_KEY` 값만 바꿔 주세요.
