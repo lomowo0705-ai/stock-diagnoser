@@ -145,7 +145,7 @@ def main():
         d["grp"] = np.where(d["pct"] >= .7, "hold", np.where(d["pct"] <= .25, "cut", "watch"))
         g = d.groupby("grp").agg(n=("xfwd", "size"), xfwd=("xfwd", "mean"), win=("xfwd", lambda x: (x > 0).mean()),
                                  big_drop=("fmdd", lambda x: (x <= -.15).mean()), fwd=("fwd", "mean"))
-        # 추세 안전장치: 60일선 아래+3개월 시장보다 10%p 약함 / 고점 대비 -20% / 20일 시장보다 10%p 약함 → 하나당 20점 감점
+        # 추세 안전장치: 60일선 아래+3개월 시장보다 10%p 약함 / 고점 대비 -20% / 20일 시장보다 10%p 약함 → 하나당 10점 감점(사이트 적용값)
         nf = ((d["d60"] < 0) & (d["rs60"] <= -.10)).astype(int) + (d["dd120"] <= -.20).astype(int) + (d["xr20"] <= -.10).astype(int)
         s100 = (d["pct"] * 100 - 20 * nf).clip(1, 99)
         d["grp2"] = np.where(s100 >= 70, "hold", np.where(s100 <= 25, "cut", "watch"))

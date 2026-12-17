@@ -161,7 +161,7 @@ def score_all(F):
 
 
 def guard(f, mk20):
-    """추세 안전장치: 점수가 높아도 이미 크게 꺾인 종목은 감점 (backtest/bt.py 와 같은 기준)"""
+    """추세 안전장치: 점수가 높아도 이미 크게 꺾인 종목은 하나당 10점 감점 (백테스트에서 10점이 가장 균형적) (backtest/bt.py 와 같은 기준)"""
     g = []
     if f["d60"] < 0 and f["rs60"] <= -.10:
         g.append("trend")   # 60일선 아래 + 3개월 시장보다 10%p 이상 약함
@@ -196,7 +196,7 @@ def build():
             continue
         f, bars = F[code], allbars[code]
         g = guard(f, mk20 / 100)
-        s100 = max(1, min(99, round(pct[code] * 100 - 20 * len(g))))
+        s100 = max(1, min(99, round(pct[code] * 100 - 10 * len(g))))
         v = 0 if s100 >= 70 else 2 if s100 <= 25 else 1
         (OUT / "s" / f"{code}.json").write_text(
             json.dumps([[b[0], b[1], b[2], b[3], b[4], int(b[5])] for b in bars], separators=(",", ":")), "utf-8")

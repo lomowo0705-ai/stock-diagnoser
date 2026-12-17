@@ -248,10 +248,10 @@ async function load(){
     DB=makeSample();const F={};
     Object.values(DB.stocks).forEach(s=>{cache[s.c]=s.bars;const f=feats(s.bars);if(f)F[s.c]=f});
     const {pct,pr}=scoreAll(F);const r20=Object.values(F).map(f=>f.r20*100).sort((a,b)=>a-b);MK20=r20[r20.length>>1];
-    LIST=Object.values(DB.stocks).filter(s=>F[s.c]).map(s=>{const f=F[s.c],g=guard(f,MK20/100),sc100=Math.max(1,Math.min(99,Math.round(pct[s.c]*100-20*g.length)));return{c:s.c,n:s.n,m:s.m,p:f.c,r:+(f.chg*100).toFixed(2),v:vOfS(sc100),sc:pct[s.c],s:sc100,g,rel:+(f.r20*100-MK20).toFixed(1),k:pr[s.c],
+    LIST=Object.values(DB.stocks).filter(s=>F[s.c]).map(s=>{const f=F[s.c],g=guard(f,MK20/100),sc100=Math.max(1,Math.min(99,Math.round(pct[s.c]*100-10*g.length)));return{c:s.c,n:s.n,m:s.m,p:f.c,r:+(f.chg*100).toFixed(2),v:vOfS(sc100),sc:pct[s.c],s:sc100,g,rel:+(f.r20*100-MK20).toFixed(1),k:pr[s.c],
       x:{ma2060:f.ma2060,d120:f.d120,rs60:f.rs60,ret60:f.ret60,d60:f.d60,rsi:f.rsi,vola:f.vola,dd120:f.dd120,rec60:f.rec60,udv:f.udv,r20:f.r20}}});
   }
-  try{const r=await fetch('backtest/result.json',{cache:'no-store'});if(r.ok)VERIFY=(await r.json()).perf.test.groups}catch(e){}
+  try{const r=await fetch('backtest/result.json',{cache:'no-store'});if(r.ok){const j=await r.json();VERIFY=j.perf.test_guard10||j.perf.test.groups}}catch(e){}
 }
 async function bars(code){
   if(cache[code])return cache[code];
