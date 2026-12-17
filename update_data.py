@@ -9,7 +9,7 @@
 
 실행: DATA_GO_KR_KEY=발급받은키 python update_data.py
 """
-import json, os, sys, time, datetime as dt, urllib.parse, urllib.request
+import json, os, sys, time, datetime as dt, urllib.parse, urllib.request, urllib.error
 from pathlib import Path
 
 KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
@@ -19,23 +19,39 @@ URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getSto
 ROOT = Path(__file__).resolve().parent
 RAW, OUT = ROOT / "raw", ROOT / "data"
 KEEP_DAYS, CHART_DAYS = 130, 130
+ROWS = [5000]
 
 
 def fetch_day(basdt):
     """하루치 전 종목 시세. 휴장일이면 빈 dict."""
     rows, page = [], 1
     while True:
-        q = urllib.parse.urlencode({"serviceKey": KEY, "resultType": "json", "basDt": basdt,
-                                    "numOfRows": 5000, "pageNo": page})
-        for attempt in range(4):
-            try:
-                with urllib.request.urlopen(URLS[attempt % 2] + "?" + q, timeout=60) as r:
-                    body = json.loads(r.read().decode("utf-8"))["response"]["body"]
-                break
-            except Exception as e:
-                if attempt == 3:
-                    raise RuntimeError(f"{basdt} 요청 실패: {e}")
-                time.sleep(3)
+        body, errs = None, []
+        for url in URLS:
+            for nrows in (ROWS[0], 1000):
+                q = urllib.parse.urlencode({"serviceKey": KEY, "resultType": "json", "basDt": basdt,
+                                            "numOfRows": nrows, "pageNo": page})
+                for attempt in range(2):
+                    try:
+                        with urllib.request.urlopen(url + "?" + q, timeout=60) as r:
+                            txt = r.read().decode("utf-8", "replace")
+                        try:
+                            body = json.loads(txt)["response"]["body"]
+                        except Exception:
+                            errs.append(f"{url.split('/')[-2]} rows={nrows}: 응답 형식 이상: {txt[:300]}")
+                            break
+                        ROWS[0] = nrows
+                        break
+                    except urllib.error.HTTPError as e:
+                        errs.append(f"{url.split('/')[-2]} rows={nrows}: HTTP {e.code} {e.read()[:300]!r}")
+                        break
+                    except Exception as e:
+                        errs.append(f"{url.split('/')[-2]} rows={nrows}: {e}")
+                        time.sleep(3)
+                if body is not None: break
+            if body is not None: break
+        if body is None:
+            raise RuntimeError(f"{basdt} 요청 실패:\n" + "\n".join(errs))
         items = body.get("items") or {}
         items = items.get("item", []) if isinstance(items, dict) else []
         rows += items
