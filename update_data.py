@@ -14,7 +14,7 @@ from pathlib import Path
 
 KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
 # 포털 안내상 최신 주소(V2). 안 되면 예전 주소로 자동 재시도합니다.
-URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo",
+URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2",
         "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo"]
 ROOT = Path(__file__).resolve().parent
 RAW, OUT = ROOT / "raw", ROOT / "data"
