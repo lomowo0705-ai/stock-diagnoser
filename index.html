@@ -196,25 +196,27 @@ function guard(x,mk){const g=[];if(x.d60<0&&x.rs60<=-.10)g.push('trend');if(x.dd
 const GT={trend:'60일선 아래에서, 최근 3개월 시장보다 10%p 넘게 약해요',dd:'최근 반년 고점에서 20% 넘게 빠져 있어요',weak:'최근 20일 시장보다 10%p 넘게 약해요'};
 const sg=n=>(n>0?'+':'')+n.toFixed(1)+'%';
 const top=q=>`전 종목 중 상위 ${Math.max(1,Math.round((1-q)*100))}%`;
-const FT={ // [값 설명, [낮음, 보통, 높음] 문구]
-  vola:x=>[`하루 평균 변동폭 ±${(x.vola*100).toFixed(1)}%`,['흔들림이 작은 편이에요','흔들림이 보통 수준이에요','흔들림이 큰 편이에요']],
-  rec60:x=>[`60일 저점 대비 ${sg(x.rec60*100)}`,['저점에서 급하게 튀지 않았어요','저점에서 꽤 올라왔어요','짧은 기간에 저점에서 급하게 튀었어요']],
-  rsi:x=>[`RSI ${Math.round(x.rsi)}`,['과열되지 않았어요','조금 달아오른 편이에요','단기 과열권이에요']],
-  udv:x=>['',['거래가 한쪽으로 쏠리지 않았어요','오르는 날 거래가 조금 더 많아요','오르는 날에만 거래가 몰려 있어요 (단기 매수 쏠림)']],
-  d60:x=>[`60일선과 거리 ${sg(x.d60*100)}`,['60일선과 거리가 무난해요','60일선 위로 조금 떠 있어요','60일선 위로 많이 떠 있어요']],
-  rs60:x=>[`최근 3개월 시장 대비 ${sg(x.rs60*100)}p`,['시장 대비 과하게 오르지 않았어요','시장보다 조금 더 올랐어요','시장보다 훨씬 많이 올라 되돌림 위험이 있어요']],
-  dd120:x=>[`120일 고점 대비 ${sg(x.dd120*100)}`,['고점 근처를 지키고 있어요','고점에서 조금 내려와 있어요','고점에서 많이 빠진 상태예요']],
-  ma2060:x=>['',['이동평균 간격이 무난해요','단기 이동평균이 조금 벌어졌어요','단기 이동평균이 급하게 벌어졌어요']],
-  d120:x=>['',['120일선과 거리가 무난해요','120일선 위로 조금 떠 있어요','120일선 위로 많이 떠 있어요']]
+const FT={ // [값 설명, 높을 때 설명(왜 위험한지)]
+  vola:x=>[`하루 평균 변동폭 ±${(x.vola*100).toFixed(1)}%`,'하루하루 움직임이 큰 편이에요. 검증에서 가장 강한 위험 신호였어요.'],
+  rec60:x=>[`60일 저점 대비 ${sg(x.rec60*100)}`,'짧은 기간에 저점에서 빠르게 올라왔어요. 이런 반등은 되돌림이 잦았어요.'],
+  rsi:x=>[`RSI ${Math.round(x.rsi)}`,'단기간에 많이 달아올랐어요. 숨 고르기가 나오기 쉬운 구간이에요.'],
+  udv:x=>['','오르는 날에만 거래가 몰렸어요. 단기 매수가 쏠린 모습이에요.'],
+  d60:x=>[`60일선 대비 ${sg(x.d60*100)}`,'석 달 평균 가격보다 높이 떠 있어서 되돌림 여지가 있어요.'],
+  rs60:x=>[`최근 3개월 시장 대비 ${sg(x.rs60*100)}p`,'시장보다 훨씬 많이 올라서 되돌림 여지가 있어요.'],
+  dd120:x=>[`120일 고점 대비 ${sg(x.dd120*100)}`,'최근 반년 고점에서 많이 내려와 있어요.'],
+  ma2060:x=>[x.ma2060!=null?`20일선이 60일선보다 ${sg(x.ma2060*100)}`:'','짧은 기간 평균이 긴 기간 평균보다 빠르게 벌어졌어요. 단기 급등 뒤에 나오는 모습이에요.'],
+  d120:x=>[x.d120!=null?`120일선 대비 ${sg(x.d120*100)}`:'','반년 평균 가격보다 높이 떠 있어서 되돌림 여지가 있어요.']
 };
+const rk=r=>r>=.5?`전 종목 중 위험 쪽 상위 ${Math.max(1,Math.round((1-r)*100))}%`:`전 종목 중 안정 쪽 상위 ${Math.max(1,Math.round(r*100))}%`;
 
 const NM={vola:'흔들림(변동성)',rec60:'저점 대비 급반등',rsi:'단기 과열',udv:'매수 쏠림',d60:'60일선 이격',rs60:'시장 대비 급등',dd120:'고점 대비 하락',ma2060:'단기 급등',d120:'120일선 이격'};
-function summary(it){
-  const names=Object.keys(W).map(f=>({f,con:W[f]*(((it.k||{})[f]??.5)-.5)})).filter(o=>o.con<0).sort((a,b)=>a.con-b.con).slice(0,2).map(o=>NM[o.f]);
-  const gs=(it.g||[]).length;
+function summary(it,fx){
+  const on=fx.filter(o=>o.lv===2).map(o=>NM[o.f]),mid=fx.filter(o=>o.lv===1).length,gs=(it.g||[]).length;
+  const onT=on.length?`(${on.join(', ')})`:'';
   if(it.v===0)return '지금은 위험 신호가 적어요. 흔들림, 과열, 급반등 지표가 전 종목 중 안정적인 편이고, 시장보다 크게 밀리지도 않았어요.';
-  if(it.v===1)return gs?'일부 지표는 괜찮지만, 이미 시장보다 약하게 밀리고 있어서 주의가 필요해요.':`위험 신호가 일부 있어요${names.length?` (${names.join(', ')})`:''}. 아래 항목을 지켜보세요.`;
-  return gs?'이미 시장보다 크게 밀리고 있고, 위험 지표도 많이 켜져 있어요. 반등이 오면 비중을 줄이는 걸 고민할 자리예요.':`위험 신호가 많아요 (${names.join(', ')}). 지난 1년 검증에서 이런 종목은 다음 한 달 안에 크게 흔들린 경우가 많았어요.`;
+  if(gs)return it.v===2?`이미 시장보다 크게 밀려 있고, 위험 쪽 지표도 ${on.length+mid}개가 겹쳐 있어요. 반등이 오면 비중 조절을 고민해 볼 자리예요.`:'일부 지표는 괜찮지만, 이미 시장보다 약하게 밀리고 있어서 주의가 필요해요.';
+  if(it.v===1)return on.length?`강하게 켜진 신호가 있어요 ${onT}. 아래 항목을 지켜보세요.`:`크게 켜진 신호는 없지만, 위험 쪽 지표가 ${mid}개 있어요. 아래 항목을 지켜보세요.`;
+  return `강하게 켜진 신호 ${on.length}개${onT?' '+onT:''}에 더해, 다른 지표 ${mid}개도 위험 쪽이에요. 지난 1년 검증에서 이렇게 신호가 겹친 종목은 다음 한 달 안에 크게 흔들린 경우가 많았어요.`;
 }
 
 /* ---------- 샘플 데이터 (실제 데이터 파일이 없을 때만 사용) ---------- */
@@ -247,7 +249,7 @@ async function load(){
     Object.values(DB.stocks).forEach(s=>{cache[s.c]=s.bars;const f=feats(s.bars);if(f)F[s.c]=f});
     const {pct,pr}=scoreAll(F);const r20=Object.values(F).map(f=>f.r20*100).sort((a,b)=>a-b);MK20=r20[r20.length>>1];
     LIST=Object.values(DB.stocks).filter(s=>F[s.c]).map(s=>{const f=F[s.c],g=guard(f,MK20/100),sc100=Math.max(1,Math.min(99,Math.round(pct[s.c]*100-20*g.length)));return{c:s.c,n:s.n,m:s.m,p:f.c,r:+(f.chg*100).toFixed(2),v:vOfS(sc100),sc:pct[s.c],s:sc100,g,rel:+(f.r20*100-MK20).toFixed(1),k:pr[s.c],
-      x:{rs60:f.rs60,ret60:f.ret60,d60:f.d60,rsi:f.rsi,vola:f.vola,dd120:f.dd120,rec60:f.rec60,udv:f.udv,r20:f.r20}}});
+      x:{ma2060:f.ma2060,d120:f.d120,rs60:f.rs60,ret60:f.ret60,d60:f.d60,rsi:f.rsi,vola:f.vola,dd120:f.dd120,rec60:f.rec60,udv:f.udv,r20:f.r20}}});
   }
   try{const r=await fetch('backtest/result.json',{cache:'no-store'});if(r.ok)VERIFY=(await r.json()).perf.test.groups}catch(e){}
 }
@@ -287,25 +289,26 @@ async function show(code){
   const b=await bars(code);const C=b.map(x=>x[4]),L=C.length-1,m20=sma(C,20,L);
   const x=it.x||{},k=it.k||{},score=it.s??Math.round(it.sc*100);
   const me20=(it.rel+MK20)/100,mk20=MK20/100,me60=x.ret60??(C[L]/C[L-60]-1),mk60=x.rs60!=null?me60-x.rs60:null;
-  const rel60=x.rs60!=null?x.rs60*100:0;const fault=rel60<=-10&&it.rel<3?['최근 3개월 시장보다 크게 약해요 (종목 탓)','t2']:it.rel<=-5?(MK20<=-3?['시장도 약하지만, 이 종목이 더 약해요','t2']:['시장 탓이 아니라 종목 탓이에요','t2']):MK20<=-3&&it.rel>-5?['시장 전체가 빠진 영향이 커요 (시장 탓)','t1']:it.rel>=3?['시장보다 강하게 버티고 있어요','t0']:['시장과 비슷하게 움직이고 있어요','t1'];
-  const fx=Object.keys(W).filter(f=>FT[f]&&k[f]!=null&&!(f==='dd120'&&(it.g||[]).includes('dd'))).map(f=>{const risk=W[f]<0?k[f]:1-k[f],lv=risk>=.75?2:risk>=.45?1:0;const[a,ts]=FT[f](x);const t=ts[lv];return{f,risk,lv,t:a?`${t} · ${a}`:t}}).sort((a,b)=>b.risk-a.risk);
+  const rel60=x.rs60!=null?x.rs60*100:0,r20=it.rel;
+  const fault=(r20<=-3&&rel60<=-10)?['20일·3개월 모두 시장보다 약해요 (종목 탓)','t2']:r20<=-3?(MK20<=-3?['시장도 약하고, 이 종목은 더 약해요','t2']:['최근 20일 시장보다 약해요','t1']):rel60<=-10?['최근 3개월 시장보다 약해요','t1']:MK20<=-3?['시장 전체가 빠진 영향이 커요 (시장 탓)','t1']:(r20>=3||rel60>=10)?['시장보다 강하게 움직였어요','t0']:['시장과 비슷하게 움직이고 있어요','t1'];
+  const fx=Object.keys(W).filter(f=>FT[f]&&k[f]!=null&&!(f==='dd120'&&(it.g||[]).includes('dd'))).map(f=>{const risk=W[f]<0?k[f]:1-k[f],lv=risk>=.8?2:risk>=.5?1:0;const[a,t]=FT[f](x);return{f,risk,lv,a,t}}).sort((a,b)=>b.risk-a.risk);
   const nOn=fx.filter(o=>o.lv===2).length;
-  const li=o=>`<li><span class="fn">${esc(NM[o.f])}</span><span class="lv l${o.lv}" aria-label="위험도 ${['낮음','보통','높음'][o.lv]}"><i></i><i></i><i></i></span><span class="ft">${esc(o.t)}</span></li>`;
+  const li=o=>`<li><span class="fn">${esc(NM[o.f])}${o.a?` <small style="color:var(--sub);font-weight:700">${esc(o.a)}</small>`:''}</span><span class="lv l${o.lv}" aria-label="위험도 ${['낮음','보통','높음'][o.lv]}"><i></i><i></i><i></i></span><span class="ft">${o.lv===2?esc(o.t)+' ':''}<b>${esc(rk(o.risk))}</b></span></li>`;
   const exit=it.v===0?`<div class="exit t0">점검 가격 <b>${fmt(m20)}원</b><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 이 아래로 내려가면 다시 진단해 보세요.</span></div>`:
     C[L]<m20?`<div class="exit t2">반등 시 정리를 고민할 가격 <b>${fmt(m20)}원</b> <small>(현재가 대비 ${sg((m20/C[L]-1)*100)})</small><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 반등이 여기까지 오면 비중을 줄이는 걸 고민해 볼 자리예요.</span></div>`:
     `<div class="exit t${it.v}">지켜볼 가격 <b>${fmt(m20)}원</b><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 이 아래로 내려가면 정리를 고민해 볼 자리예요.</span></div>`;
   $('#res').innerHTML=`
    <div class="top"><div><div class="nm">${esc(it.n)}</div><div class="cd">${esc(it.c)} · ${it.m==='KOSPI'?'코스피':'코스닥'}</div></div>
    <div class="px">${fmt(it.p)}원<small class="${it.r>=0?'u':'d'}">${pct(it.r)}</small></div></div>
-   <div class="hero">${gaugeSVG(score,it.v)}<div><div class="vt">오늘의 진단</div><div class="vb t${it.v}">${V[it.v]}</div><div class="vs">안정 점수 <b style="color:var(--ink);font-size:18px">${score}</b> / 100<br>위험 신호 ${nOn+(it.g||[]).length}개</div></div></div>
-   <p class="summary">${esc(summary(it))}</p>
-   <div class="kpis"><div>고점 대비<b class="${x.dd120<=-.2?'t2':''}">${sg(x.dd120*100)}</b></div><div>저점 대비 반등<b class="${(k.rec60||0)>.75?'t2':''}">${sg(x.rec60*100)}</b></div><div>하루 흔들림<b class="${(k.vola||0)>.75?'t2':''}">±${(x.vola*100).toFixed(1)}%</b></div></div>
+   <div class="hero">${gaugeSVG(score,it.v)}<div><div class="vt">오늘의 진단</div><div class="vb t${it.v}">${V[it.v]}</div><div class="vs">안정 점수 <b style="color:var(--ink);font-size:18px">${score}</b> / 100<br>위험 신호 ${nOn+(it.g||[]).length}개 / 9개 지표</div></div></div>
+   <p class="summary">${esc(summary(it,fx))}</p>
+   <div class="kpis"><div>고점 대비<b class="${x.dd120<=-.2?'t2':''}">${sg(x.dd120*100)}</b></div><div>저점 대비 반등<b class="${(k.rec60||0)>=.8?'t2':''}">${sg(x.rec60*100)}</b></div><div>하루 흔들림<b class="${(k.vola||0)>=.8?'t2':''}">±${(x.vola*100).toFixed(1)}%</b></div></div>
    <h3>시장 vs 이 종목 <small class="${fault[1]}">${esc(fault[0])}</small></h3>
    <div class="vs2">${divBar('최근 20일',me20,mk20)}${mk60!=null?divBar('최근 3개월',me60,mk60):''}</div>
    <p class="note" style="margin-top:6px"><b style="color:var(--low)">■</b> 시장(전 종목 중간값) ${sg(mk20*100)}${mk60!=null?` / ${sg(mk60*100)}`:''} &nbsp; <b class="${me20>=mk20?'t0':'t2'}">■</b> ${esc(it.n)} ${sg(me20*100)} / ${sg(me60*100)}</p>
    <h3>위험 신호 점검 <small style="color:var(--sub)">9개 지표 · 3년 데이터로 검증</small></h3>
-   <ul class="fx">${(it.g||[]).map(g=>`<li><span class="fn t2">추세 경고</span><span class="lv l2"><i></i><i></i><i></i></span><span class="ft">${esc(GT[g])}</span></li>`).join('')}${fx.filter(o=>o.lv>0).map(li).join('')}</ul>
-   ${fx.some(o=>o.lv===0)?`<details><summary>괜찮은 지표 ${fx.filter(o=>o.lv===0).length}개 보기</summary><ul class="fx">${fx.filter(o=>o.lv===0).map(li).join('')}</ul></details>`:''}
+   <ul class="fx">${(it.g||[]).map(g=>`<li><span class="fn t2">추세 경고</span><span class="lv l2"><i></i><i></i><i></i></span><span class="ft">${esc(GT[g])}</span></li>`).join('')}${fx.filter(o=>o.lv===2).map(li).join('')||(it.g||[]).length?fx.filter(o=>o.lv===2).map(li).join(''):'<li><span class="ft">눈에 띄게 켜진 위험 신호가 없어요.</span></li>'}</ul>
+   <details><summary>나머지 지표 ${fx.filter(o=>o.lv<2).length}개 보기</summary><ul class="fx">${fx.filter(o=>o.lv<2).map(li).join('')}</ul></details>
    ${exit}
    <details><summary>최근 6개월 가격 흐름 보기</summary><svg id="spark" role="img" aria-label="${esc(it.n)} 최근 6개월 종가 흐름"></svg></details>
    <button class="add" id="addcur">${mine().includes(code)?'내 종목에 담겨 있어요':'내 종목에 담기'}</button>`;

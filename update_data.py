@@ -201,7 +201,7 @@ def build():
         items.append({"c": code, "n": name, "m": mkt, "p": f["c"], "r": round(f["chg"] * 100, 2), "v": v,
                       "sc": round(pct[code], 3), "s": s100, "g": g, "rel": round(f["r20"] * 100 - mk20, 1),
                       "k": {k: round(pr[code][k], 3) for k in W},
-                      "x": {k: round(f[k], 4) for k in ("rs60", "ret60", "d60", "rsi", "vola", "dd120", "rec60", "udv", "r20")}})
+                      "x": {k: round(f[k], 4) for k in ("ma2060", "d120", "rs60", "ret60", "d60", "rsi", "vola", "dd120", "rec60", "udv", "r20")}})
     (OUT / "index.json").write_text(json.dumps({"asof": latest_date, "mk20": round(mk20, 2), "items": items}, ensure_ascii=False,
                                                separators=(",", ":")), "utf-8")
     print(f"완료: {latest_date} 기준 {len(items)}종목")
