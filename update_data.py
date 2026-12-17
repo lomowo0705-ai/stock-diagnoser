@@ -13,6 +13,8 @@ import json, os, sys, time, datetime as dt, urllib.parse, urllib.request, urllib
 from pathlib import Path
 
 KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
+if "%" in KEY:  # Encoding 키를 넣어도 되도록 풀어서 사용
+    KEY = urllib.parse.unquote(KEY)
 # 포털 안내상 최신 주소(V2). 안 되면 예전 주소로 자동 재시도합니다.
 URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2",
         "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo"]
