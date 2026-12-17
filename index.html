@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>내 종목 위험 진단기</title>
-<meta name="claude:search" content="최작가의 라스트댄스 구독자용 주식 진단기 웹페이지. 종목을 검색하면 20일선·60일선과 거래량 기준으로 안전, 주의, 위험 판정과 이유(시장 탓·종목 탓, 정리 고민 가격대)를 보여줍니다."">
+<meta name="claude:search" content="최작가의 라스트댄스 구독자용 주식 진단기 웹페이지. 종목을 검색하면 변동성·과열·급반등·거래량·시장 대비 등락 등 9개 지표를 3년 데이터로 검증한 점수로 안전, 주의, 위험을 판정하고, 이유와 시장 탓·종목 탓, 반등 시 정리 가격대를 보여줍니다."">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 :root{color-scheme:dark;
@@ -77,6 +77,32 @@ ul.why li i{font-style:normal;font-weight:800;width:18px;flex:none}
 .ch{font-size:13px;font-weight:700;color:var(--sub);margin-bottom:4px}
 footer{font-size:12.5px;color:var(--sub);line-height:1.6;padding:6px 4px}
 .empty{color:var(--sub);font-size:14px;padding:6px 0}
+.hero{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center;margin:14px 0 8px;padding:14px;border-radius:16px;background:var(--soft)}
+.hero .vt{font-size:13px;color:var(--sub);font-weight:700}
+.hero .vb{font-size:40px;font-weight:900;line-height:1.05;letter-spacing:-.02em}
+.hero .vs{font-size:14px;color:var(--sub);font-weight:700;margin-top:2px}
+.gauge{width:150px;height:92px;display:block}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.kpis div{background:var(--soft);border-radius:12px;padding:10px;font-size:12.5px;color:var(--sub);font-weight:600}
+.kpis b{display:block;font-size:20px;color:var(--ink);font-weight:800;margin-top:2px}
+h3{font-size:15px;margin:16px 0 8px;display:flex;justify-content:space-between;align-items:center}
+h3 small{font-size:12.5px;font-weight:700}
+.vs2{display:grid;grid-template-columns:72px 1fr;gap:6px 10px;align-items:center;font-size:13px}
+.vs2 .lb{color:var(--sub);font-weight:700}
+.dv{position:relative;height:22px;background:var(--soft);border-radius:6px}
+.dv i{position:absolute;top:3px;bottom:3px;border-radius:4px}
+.dv .z{position:absolute;left:50%;top:0;bottom:0;width:1.5px;background:var(--sub);opacity:.5}
+.dv span{position:absolute;top:2px;font-size:12px;font-weight:800;white-space:nowrap}
+.fx{list-style:none;padding:0;margin:0}
+.fx li{display:grid;grid-template-columns:1fr 64px;gap:4px 10px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+.fx li:first-child{border-top:0}
+.fx .fn{font-weight:800;font-size:14.5px}.fx .ft{grid-column:1/-1;font-size:13.5px;color:var(--sub)}
+.lv{display:flex;gap:3px;justify-content:flex-end}.lv i{width:14px;height:8px;border-radius:2px;background:var(--line)}
+.lv.l0 i:nth-child(-n+1){background:var(--good)}.lv.l1 i:nth-child(-n+2){background:var(--mid)}.lv.l2 i{background:var(--cut)}
+.exit{margin-top:14px;padding:12px 14px;border-radius:14px;border:1.5px dashed currentColor;font-size:14.5px;font-weight:700}
+.exit b{font-size:19px}
+details{margin-top:12px;font-size:14px}summary{cursor:pointer;color:var(--sub);font-weight:700;min-height:32px}
+#spark{width:100%;height:110px;display:block;margin-top:6px}
 @media (prefers-reduced-motion:no-preference){.verdict{transition:background .3s}}
 </style>
 </head>
@@ -165,33 +191,30 @@ function scoreAll(F){ // F:{code:feats} → {pct, pr}
   const o=[...codes].sort((a,b)=>sc[a]-sc[b]),pct={};o.forEach((c,i)=>pct[c]=(i+1)/o.length);
   return{pct,pr};
 }
-const vOf=p=>p>=.7?0:p<=.25?2:1;
+const vOfS=s=>s>=70?0:s<=25?2:1;
+function guard(x,mk){const g=[];if(x.d60<0&&x.rs60<=-.10)g.push('trend');if(x.dd120<=-.20)g.push('dd');if(x.r20-mk<=-.10)g.push('weak');return g}
+const GT={trend:'60일선 아래에서, 최근 3개월 시장보다 10%p 넘게 약해요',dd:'최근 반년 고점에서 20% 넘게 빠져 있어요',weak:'최근 20일 시장보다 10%p 넘게 약해요'};
 const sg=n=>(n>0?'+':'')+n.toFixed(1)+'%';
 const top=q=>`전 종목 중 상위 ${Math.max(1,Math.round((1-q)*100))}%`;
-const FT={
-  vola:(x,q)=>[`하루 평균 변동폭 ±${(x.vola*100).toFixed(1)}%`,q>.5?`흔들림이 큰 편이에요 (${top(q)})`:'흔들림이 작은 편이에요'],
-  rec60:(x,q)=>[`60일 저점 대비 ${sg(x.rec60*100)}`,q>.5?'짧은 기간에 급하게 올라온 편이에요':'저점에서 급하게 튀지 않았어요'],
-  rsi:(x,q)=>[`RSI ${Math.round(x.rsi)}`,x.rsi>=70?'단기 과열권이에요':x.rsi<=30?'단기 침체권이에요':'과열도 침체도 아니에요'],
-  udv:(x,q)=>['',q>.5?'오르는 날에만 거래가 몰려 있어요 (단기 매수 쏠림)':'거래가 한쪽으로 쏠리지 않았어요'],
-  d60:(x,q)=>[`60일선과 거리 ${sg(x.d60*100)}`,q>.6?'60일선 위로 많이 떠 있어요':'60일선과 거리가 무난해요'],
-  rs60:(x,q)=>[`최근 3개월 시장 대비 ${sg(x.rs60*100)}p`,q>.6?'시장보다 훨씬 많이 올라 되돌림 위험이 있어요':'시장 대비 과하게 오르지 않았어요'],
-  dd120:(x,q)=>[`120일 고점 대비 ${sg(x.dd120*100)}`,q<.4?'고점에서 많이 빠진 상태예요':'고점 근처를 지키고 있어요'],
-  ma2060:(x,q)=>['',q>.6?'단기 이동평균이 급하게 벌어졌어요':'이동평균 간격이 무난해요'],
-  d120:(x,q)=>['',q>.6?'120일선 위로 많이 떠 있어요':'120일선과 거리가 무난해요']
+const FT={ // [값 설명, [낮음, 보통, 높음] 문구]
+  vola:x=>[`하루 평균 변동폭 ±${(x.vola*100).toFixed(1)}%`,['흔들림이 작은 편이에요','흔들림이 보통 수준이에요','흔들림이 큰 편이에요']],
+  rec60:x=>[`60일 저점 대비 ${sg(x.rec60*100)}`,['저점에서 급하게 튀지 않았어요','저점에서 꽤 올라왔어요','짧은 기간에 저점에서 급하게 튀었어요']],
+  rsi:x=>[`RSI ${Math.round(x.rsi)}`,['과열되지 않았어요','조금 달아오른 편이에요','단기 과열권이에요']],
+  udv:x=>['',['거래가 한쪽으로 쏠리지 않았어요','오르는 날 거래가 조금 더 많아요','오르는 날에만 거래가 몰려 있어요 (단기 매수 쏠림)']],
+  d60:x=>[`60일선과 거리 ${sg(x.d60*100)}`,['60일선과 거리가 무난해요','60일선 위로 조금 떠 있어요','60일선 위로 많이 떠 있어요']],
+  rs60:x=>[`최근 3개월 시장 대비 ${sg(x.rs60*100)}p`,['시장 대비 과하게 오르지 않았어요','시장보다 조금 더 올랐어요','시장보다 훨씬 많이 올라 되돌림 위험이 있어요']],
+  dd120:x=>[`120일 고점 대비 ${sg(x.dd120*100)}`,['고점 근처를 지키고 있어요','고점에서 조금 내려와 있어요','고점에서 많이 빠진 상태예요']],
+  ma2060:x=>['',['이동평균 간격이 무난해요','단기 이동평균이 조금 벌어졌어요','단기 이동평균이 급하게 벌어졌어요']],
+  d120:x=>['',['120일선과 거리가 무난해요','120일선 위로 조금 떠 있어요','120일선 위로 많이 떠 있어요']]
 };
-function reasons(it){ // 위험 기여가 큰 순서
-  const k=it.k||{},x=it.x||{};
-  return Object.keys(W).filter(f=>FT[f]&&k[f]!=null&&(f!=='rs60'||x.rs60!=null)).map(f=>{const con=W[f]*(k[f]-.5);const [a,b]=FT[f](x,k[f]);return{con,ok:con>=0,t:a?`${b} · ${a}`:b}})
-    .sort((a,b)=>a.con-b.con).slice(0,5);
-}
+
 const NM={vola:'흔들림(변동성)',rec60:'저점 대비 급반등',rsi:'단기 과열',udv:'매수 쏠림',d60:'60일선 이격',rs60:'시장 대비 급등',dd120:'고점 대비 하락',ma2060:'단기 급등',d120:'120일선 이격'};
-function summary(it,m20,c){
-  const rs=reasons(it).filter(r=>!r.ok);const names=Object.keys(W).map(f=>({f,con:W[f]*(((it.k||{})[f]??.5)-.5)})).filter(o=>o.con<0).sort((a,b)=>a.con-b.con).slice(0,2).map(o=>NM[o.f]);
-  let t=it.v===0?'지금은 위험 신호가 적어요. 흔들림, 과열, 급반등 지표가 전 종목 중 안정적인 편이에요.':
-        it.v===1?`위험 신호가 일부 있어요${names.length?` (${names.join(', ')})`:''}. 아래 항목을 지켜보세요.`:
-        `위험 신호가 많아요 (${names.join(', ')}). 지난 1년 검증에서 이런 종목은 다음 한 달 안에 크게 흔들린 경우가 많았어요.`;
-  if(m20)t+=c<m20?` 반등이 오면 20일선 ${fmt(m20)}원 부근이 정리를 고민할 가격대예요.`:` 20일선 ${fmt(m20)}원 아래로 내려가면 정리를 고민할 자리예요.`;
-  return t;
+function summary(it){
+  const names=Object.keys(W).map(f=>({f,con:W[f]*(((it.k||{})[f]??.5)-.5)})).filter(o=>o.con<0).sort((a,b)=>a.con-b.con).slice(0,2).map(o=>NM[o.f]);
+  const gs=(it.g||[]).length;
+  if(it.v===0)return '지금은 위험 신호가 적어요. 흔들림, 과열, 급반등 지표가 전 종목 중 안정적인 편이고, 시장보다 크게 밀리지도 않았어요.';
+  if(it.v===1)return gs?'일부 지표는 괜찮지만, 이미 시장보다 약하게 밀리고 있어서 주의가 필요해요.':`위험 신호가 일부 있어요${names.length?` (${names.join(', ')})`:''}. 아래 항목을 지켜보세요.`;
+  return gs?'이미 시장보다 크게 밀리고 있고, 위험 지표도 많이 켜져 있어요. 반등이 오면 비중을 줄이는 걸 고민할 자리예요.':`위험 신호가 많아요 (${names.join(', ')}). 지난 1년 검증에서 이런 종목은 다음 한 달 안에 크게 흔들린 경우가 많았어요.`;
 }
 
 /* ---------- 샘플 데이터 (실제 데이터 파일이 없을 때만 사용) ---------- */
@@ -223,8 +246,8 @@ async function load(){
     DB=makeSample();const F={};
     Object.values(DB.stocks).forEach(s=>{cache[s.c]=s.bars;const f=feats(s.bars);if(f)F[s.c]=f});
     const {pct,pr}=scoreAll(F);const r20=Object.values(F).map(f=>f.r20*100).sort((a,b)=>a-b);MK20=r20[r20.length>>1];
-    LIST=Object.values(DB.stocks).filter(s=>F[s.c]).map(s=>{const f=F[s.c];return{c:s.c,n:s.n,m:s.m,p:f.c,r:+(f.chg*100).toFixed(2),v:vOf(pct[s.c]),sc:pct[s.c],rel:+(f.r20*100-MK20).toFixed(1),k:pr[s.c],
-      x:{rs60:f.rs60,d60:f.d60,rsi:f.rsi,vola:f.vola,dd120:f.dd120,rec60:f.rec60,udv:f.udv,r20:f.r20}}});
+    LIST=Object.values(DB.stocks).filter(s=>F[s.c]).map(s=>{const f=F[s.c],g=guard(f,MK20/100),sc100=Math.max(1,Math.min(99,Math.round(pct[s.c]*100-20*g.length)));return{c:s.c,n:s.n,m:s.m,p:f.c,r:+(f.chg*100).toFixed(2),v:vOfS(sc100),sc:pct[s.c],s:sc100,g,rel:+(f.r20*100-MK20).toFixed(1),k:pr[s.c],
+      x:{rs60:f.rs60,ret60:f.ret60,d60:f.d60,rsi:f.rsi,vola:f.vola,dd120:f.dd120,rec60:f.rec60,udv:f.udv,r20:f.r20}}});
   }
   try{const r=await fetch('backtest/result.json',{cache:'no-store'});if(r.ok)VERIFY=(await r.json()).perf.test.groups}catch(e){}
 }
@@ -235,46 +258,58 @@ async function bars(code){
 const find=q=>{q=q.trim().toLowerCase().replace(/\s/g,'');if(!q)return[];return LIST.filter(s=>s.n.toLowerCase().replace(/\s/g,'').includes(q)||s.c.startsWith(q)).slice(0,8)};
 const byCode=c=>LIST.find(s=>s.c===c);
 
-/* ---------- 차트 ---------- */
-function drawChart(svg,b){
-  const W=svg.clientWidth||340,H=280,show=Math.min(90,b.length-60),st=b.length-show;
-  const C=b.map(x=>x[4]);const m20=b.map((_,i)=>sma(C,20,i)),m60=b.map((_,i)=>sma(C,60,i));
-  const seg=b.slice(st);let hi=-1e18,lo=1e18,vmax=0;
-  seg.forEach((x,i)=>{hi=Math.max(hi,x[2],m20[st+i]||0,m60[st+i]||0);lo=Math.min(lo,x[3],m20[st+i]||1e18,m60[st+i]||1e18);vmax=Math.max(vmax,x[5])});
-  const pr=46,ph=200,vh=56,vt=H-vh,cw=(W-pr)/show;
-  const y=v=>8+(hi-v)/(hi-lo)*(ph-16),X=i=>i*cw+cw/2;
-  const css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue(k).trim();
-  let s='';
-  for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3,yy=y(v);s+=`<line x1="0" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${W-pr+4}" y="${yy+4}" font-size="11" fill="var(--sub)">${fmt(v)}</text>`}
-  seg.forEach((x,i)=>{const upc=x[4]>=x[1],c=upc?'var(--up)':'var(--dn)',xx=X(i),bw=Math.max(1,cw*.62);
-    s+=`<line x1="${xx}" x2="${xx}" y1="${y(x[2])}" y2="${y(x[3])}" stroke="${c}"/><rect x="${xx-bw/2}" width="${bw}" y="${y(Math.max(x[1],x[4]))}" height="${Math.max(1,Math.abs(y(x[1])-y(x[4])))}" fill="${c}"/>`;
-    const vhh=x[5]/vmax*(vh-6);s+=`<rect x="${xx-bw/2}" width="${bw}" y="${H-vhh}" height="${vhh}" fill="${c}" opacity=".45"/>`});
-  const line=(m,c)=>'<polyline fill="none" stroke="'+c+'" stroke-width="2" points="'+seg.map((_,i)=>m[st+i]==null?'':X(i)+','+y(m[st+i])).join(' ')+'"/>';
-  s+=line(m60,'var(--ma60)')+line(m20,'var(--ma20)');
-  s+=`<line x1="0" x2="${W-pr}" y1="${vt}" y2="${vt}" stroke="var(--line)"/>`;
-  const d0=seg[0][0],d1=seg[show-1][0],dl=d=>d.slice(4,6)+'.'+d.slice(6);
-  s+=`<text x="0" y="${vt-4}" font-size="11" fill="var(--sub)">${dl(d0)}</text><text x="${W-pr}" y="${vt-4}" font-size="11" fill="var(--sub)" text-anchor="end">${dl(d1)}</text>`;
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
+/* ---------- 그림 ---------- */
+function gaugeSVG(score,v){
+  const cx=75,cy=80,R=62,ang=t=>Math.PI*(1-t),P=t=>[cx+R*Math.cos(ang(t)),cy-R*Math.sin(ang(t))];
+  const arc=(t0,t1,c)=>{const[a,b]=P(t0),[x,y]=P(t1);return `<path d="M${a} ${b} A${R} ${R} 0 0 1 ${x} ${y}" stroke="${c}" stroke-width="14" fill="none"/>`};
+  const a0=ang(score/100),nx=cx+R*.72*Math.cos(a0),ny=cy-R*.72*Math.sin(a0);
+  return `<svg class="gauge" viewBox="0 0 150 92" role="img" aria-label="안정 점수 ${score}점">${arc(0,.25,'var(--cut)')}${arc(.255,.695,'var(--mid)')}${arc(.70,1,'var(--good)')}
+   <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--ink)"/></svg>`;
+}
+function divBar(label,me,mk){
+  const M=Math.max(.05,Math.abs(me),Math.abs(mk))*1.15,X=v=>50+v/M*50;
+  const one=(v,c,top)=>{const l=Math.min(50,X(v)),w=Math.abs(X(v)-50);return `<i style="left:${l}%;width:${w}%;background:${c};top:${top}px;bottom:auto;height:7px"></i>`};
+  return `<span class="lb">${label}</span><div class="dv" style="height:30px"><b class="z"></b>${one(mk,'var(--low)',4)}${one(me,me>=mk?'var(--good)':'var(--cut)',17)}</div>`;
+}
+function spark(svg,b){
+  const W=svg.clientWidth||340,H=110,seg=b.slice(-120),C=seg.map(x=>x[4]);let hi=Math.max(...seg.map(x=>x[2])),lo=Math.min(...seg.map(x=>x[3]));
+  const X=i=>i/(seg.length-1)*(W-4)+2,Y=v=>6+(hi-v)/(hi-lo)*(H-22);
+  const hiI=seg.findIndex(x=>x[2]===hi);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=`<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${C.map((c,i)=>X(i)+','+Y(c)).join(' ')}"/>
+   <circle cx="${X(hiI)}" cy="${Y(hi)}" r="4" fill="var(--up)"/><text x="${Math.min(W-60,Math.max(0,X(hiI)-20))}" y="${H-2}" font-size="11" fill="var(--sub)">고점 ${fmt(hi)}</text>`;
 }
 
 /* ---------- 종목 진단 ---------- */
 let cur=null;
 async function show(code){
   const it=byCode(code);if(!it)return;cur=code;$('#q').value=it.n;$('#sug').hidden=true;
-  const b=await bars(code);const C=b.map(x=>x[4]),L=C.length-1,m20=sma(C,20,L),m60=sma(C,60,L);
-  const fault=it.v===2?(it.rel<=-5?'종목 탓 (시장보다 약함)':MK20<=-3?'시장 탓 (시장 전체 약세)':''):'';
-  const tags=[`<span class="tag t${it.v}">안정 점수 ${Math.round(it.sc*100)}점</span>`,fault&&`<span class="tag t2">${fault}</span>`].filter(Boolean).join('');
+  const b=await bars(code);const C=b.map(x=>x[4]),L=C.length-1,m20=sma(C,20,L);
+  const x=it.x||{},k=it.k||{},score=it.s??Math.round(it.sc*100);
+  const me20=(it.rel+MK20)/100,mk20=MK20/100,me60=x.ret60??(C[L]/C[L-60]-1),mk60=x.rs60!=null?me60-x.rs60:null;
+  const rel60=x.rs60!=null?x.rs60*100:0;const fault=rel60<=-10&&it.rel<3?['최근 3개월 시장보다 크게 약해요 (종목 탓)','t2']:it.rel<=-5?(MK20<=-3?['시장도 약하지만, 이 종목이 더 약해요','t2']:['시장 탓이 아니라 종목 탓이에요','t2']):MK20<=-3&&it.rel>-5?['시장 전체가 빠진 영향이 커요 (시장 탓)','t1']:it.rel>=3?['시장보다 강하게 버티고 있어요','t0']:['시장과 비슷하게 움직이고 있어요','t1'];
+  const fx=Object.keys(W).filter(f=>FT[f]&&k[f]!=null&&!(f==='dd120'&&(it.g||[]).includes('dd'))).map(f=>{const risk=W[f]<0?k[f]:1-k[f],lv=risk>=.75?2:risk>=.45?1:0;const[a,ts]=FT[f](x);const t=ts[lv];return{f,risk,lv,t:a?`${t} · ${a}`:t}}).sort((a,b)=>b.risk-a.risk);
+  const nOn=fx.filter(o=>o.lv===2).length;
+  const li=o=>`<li><span class="fn">${esc(NM[o.f])}</span><span class="lv l${o.lv}" aria-label="위험도 ${['낮음','보통','높음'][o.lv]}"><i></i><i></i><i></i></span><span class="ft">${esc(o.t)}</span></li>`;
+  const exit=it.v===0?`<div class="exit t0">점검 가격 <b>${fmt(m20)}원</b><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 이 아래로 내려가면 다시 진단해 보세요.</span></div>`:
+    C[L]<m20?`<div class="exit t2">반등 시 정리를 고민할 가격 <b>${fmt(m20)}원</b> <small>(현재가 대비 ${sg((m20/C[L]-1)*100)})</small><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 반등이 여기까지 오면 비중을 줄이는 걸 고민해 볼 자리예요.</span></div>`:
+    `<div class="exit t${it.v}">지켜볼 가격 <b>${fmt(m20)}원</b><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 이 아래로 내려가면 정리를 고민해 볼 자리예요.</span></div>`;
   $('#res').innerHTML=`
    <div class="top"><div><div class="nm">${esc(it.n)}</div><div class="cd">${esc(it.c)} · ${it.m==='KOSPI'?'코스피':'코스닥'}</div></div>
    <div class="px">${fmt(it.p)}원<small class="${it.r>=0?'u':'d'}">${pct(it.r)}</small></div></div>
-   <div class="verdict"><span class="badge b${it.v}">${V[it.v]}</span><div class="summary">${esc(summary(it,m20,it.p))}</div></div>
-   <div class="tags">${tags}</div>
-   <svg id="chart" role="img" aria-label="${esc(it.n)} 일봉 차트와 20일선, 60일선, 거래량"></svg>
-   <div class="legend"><span><b style="background:var(--ma20)"></b>20일선 ${fmt(m20)}</span><span><b style="background:var(--ma60)"></b>60일선 ${fmt(m60)}</span></div>
-   <ul class="why">${reasons(it).map(r=>`<li><i class="${r.ok?'t0':'t2'}">${r.ok?'✓':'!'}</i>${esc(r.t)}</li>`).join('')}<li><i class="t1">·</i>${esc(`최근 20일 이 종목 ${sg(it.rel+MK20)}, 시장 ${sg(MK20)}`)}</li></ul>
+   <div class="hero">${gaugeSVG(score,it.v)}<div><div class="vt">오늘의 진단</div><div class="vb t${it.v}">${V[it.v]}</div><div class="vs">안정 점수 <b style="color:var(--ink);font-size:18px">${score}</b> / 100<br>위험 신호 ${nOn+(it.g||[]).length}개</div></div></div>
+   <p class="summary">${esc(summary(it))}</p>
+   <div class="kpis"><div>고점 대비<b class="${x.dd120<=-.2?'t2':''}">${sg(x.dd120*100)}</b></div><div>저점 대비 반등<b class="${(k.rec60||0)>.75?'t2':''}">${sg(x.rec60*100)}</b></div><div>하루 흔들림<b class="${(k.vola||0)>.75?'t2':''}">±${(x.vola*100).toFixed(1)}%</b></div></div>
+   <h3>시장 vs 이 종목 <small class="${fault[1]}">${esc(fault[0])}</small></h3>
+   <div class="vs2">${divBar('최근 20일',me20,mk20)}${mk60!=null?divBar('최근 3개월',me60,mk60):''}</div>
+   <p class="note" style="margin-top:6px"><b style="color:var(--low)">■</b> 시장(전 종목 중간값) ${sg(mk20*100)}${mk60!=null?` / ${sg(mk60*100)}`:''} &nbsp; <b class="${me20>=mk20?'t0':'t2'}">■</b> ${esc(it.n)} ${sg(me20*100)} / ${sg(me60*100)}</p>
+   <h3>위험 신호 점검 <small style="color:var(--sub)">9개 지표 · 3년 데이터로 검증</small></h3>
+   <ul class="fx">${(it.g||[]).map(g=>`<li><span class="fn t2">추세 경고</span><span class="lv l2"><i></i><i></i><i></i></span><span class="ft">${esc(GT[g])}</span></li>`).join('')}${fx.filter(o=>o.lv>0).map(li).join('')}</ul>
+   ${fx.some(o=>o.lv===0)?`<details><summary>괜찮은 지표 ${fx.filter(o=>o.lv===0).length}개 보기</summary><ul class="fx">${fx.filter(o=>o.lv===0).map(li).join('')}</ul></details>`:''}
+   ${exit}
+   <details><summary>최근 6개월 가격 흐름 보기</summary><svg id="spark" role="img" aria-label="${esc(it.n)} 최근 6개월 종가 흐름"></svg></details>
    <button class="add" id="addcur">${mine().includes(code)?'내 종목에 담겨 있어요':'내 종목에 담기'}</button>`;
-  const svg=$('#chart');drawChart(svg,b);
-  if(window._ro)window._ro.disconnect();window._ro=new ResizeObserver(()=>drawChart(svg,b));window._ro.observe(svg);
+  const d=$('#res details:last-of-type');d.addEventListener('toggle',()=>{if(d.open)spark($('#spark'),b)});
 }
 
 /* ---------- 내 종목 ---------- */
@@ -303,7 +338,7 @@ function renderMarket(){
   if(VERIFY&&VERIFY.cut&&VERIFY.hold)$('#ver').innerHTML=`<b>검증 결과 (지난 1년, 전 종목)</b><br>위험 판정 종목이 다음 한 달 안에 15% 넘게 빠진 비율 <b class="t2">${Math.round(VERIFY.cut.big_drop*100)}%</b>, 안전 판정은 <b class="t0">${Math.round(VERIFY.hold.big_drop*100)}%</b><br>다음 한 달 시장보다 잘 버틴 비율: 위험 ${Math.round(VERIFY.cut.win*100)}%, 안전 ${Math.round(VERIFY.hold.win*100)}%`;
 }
 const TABS=[
-  {k:'sc',t:'안정 점수 상위',d:'흔들림·과열·급반등 위험이 가장 낮게 나온 종목이에요.',f:s=>s.v===0,o:(a,b)=>b.sc-a.sc,val:s=>`${Math.round(s.sc*100)}점`},
+  {k:'sc',t:'안정 점수 상위',d:'흔들림·과열·급반등 위험이 가장 낮게 나온 종목이에요.',f:s=>s.v===0,o:(a,b)=>(b.s??b.sc*100)-(a.s??a.sc*100),val:s=>`${s.s??Math.round(s.sc*100)}점`},
   {k:'rs',t:'시장보다 강한 안전 종목',d:'안전 판정 중 최근 20일 시장보다 강하게 버틴 종목이에요.',f:s=>s.v===0&&s.rel>0,o:(a,b)=>b.rel-a.rel,val:s=>`시장 대비 +${s.rel.toFixed(1)}%p`}
 ];
 let tab=0,mkt='KOSPI';

@@ -158,6 +158,18 @@ def score_all(F):
     return pct, pr
 
 
+def guard(f, mk20):
+    """추세 안전장치: 점수가 높아도 이미 크게 꺾인 종목은 감점 (backtest/bt.py 와 같은 기준)"""
+    g = []
+    if f["d60"] < 0 and f["rs60"] <= -.10:
+        g.append("trend")   # 60일선 아래 + 3개월 시장보다 10%p 이상 약함
+    if f["dd120"] <= -.20:
+        g.append("dd")      # 120일 고점 대비 -20% 이하
+    if f["r20"] - mk20 <= -.10:
+        g.append("weak")    # 최근 20일 시장보다 10%p 이상 약함
+    return g
+
+
 def build():
     files = sorted(RAW.glob("*.json"))
     if not files:
@@ -181,13 +193,15 @@ def build():
         if code not in F:
             continue
         f, bars = F[code], allbars[code]
-        v = 0 if pct[code] >= .7 else 2 if pct[code] <= .25 else 1
+        g = guard(f, mk20 / 100)
+        s100 = max(1, min(99, round(pct[code] * 100 - 20 * len(g))))
+        v = 0 if s100 >= 70 else 2 if s100 <= 25 else 1
         (OUT / "s" / f"{code}.json").write_text(
             json.dumps([[b[0], b[1], b[2], b[3], b[4], int(b[5])] for b in bars], separators=(",", ":")), "utf-8")
         items.append({"c": code, "n": name, "m": mkt, "p": f["c"], "r": round(f["chg"] * 100, 2), "v": v,
-                      "sc": round(pct[code], 3), "rel": round(f["r20"] * 100 - mk20, 1),
+                      "sc": round(pct[code], 3), "s": s100, "g": g, "rel": round(f["r20"] * 100 - mk20, 1),
                       "k": {k: round(pr[code][k], 3) for k in W},
-                      "x": {k: round(f[k], 4) for k in ("rs60", "d60", "rsi", "vola", "dd120", "rec60", "udv", "r20")}})
+                      "x": {k: round(f[k], 4) for k in ("rs60", "ret60", "d60", "rsi", "vola", "dd120", "rec60", "udv", "r20")}})
     (OUT / "index.json").write_text(json.dumps({"asof": latest_date, "mk20": round(mk20, 2), "items": items}, ensure_ascii=False,
                                                separators=(",", ":")), "utf-8")
     print(f"완료: {latest_date} 기준 {len(items)}종목")
