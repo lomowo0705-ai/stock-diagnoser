@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C2620">
+<title>구독자 자료실 · 최작가의 라스트댄스</title>
+<link rel="icon" href="files/choi.png">
+<style>
+*{box-sizing:border-box;margin:0;word-break:keep-all}
+body{background:#0C2620;color:#F3EBD8;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:17px;line-height:1.55}
+main{max-width:640px;margin:0 auto;padding:28px 18px 56px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:26px}
+header img{width:72px;height:72px;border-radius:50%;border:3px solid #E2B24F;flex:none}
+header p{color:#E2B24F;font-weight:700;font-size:16px}
+h1{font-size:30px;line-height:1.25;letter-spacing:-.02em}
+h2{font-size:18px;color:#E2B24F;margin:30px 0 12px}
+.card{background:#14382D;border:1px solid #2A5A47;border-radius:18px;padding:18px;margin-bottom:14px}
+.row{display:flex;gap:16px}
+.row img{width:104px;height:156px;object-fit:cover;border-radius:10px;border:1px solid #2A5A47;flex:none}
+h3{font-size:20px;line-height:1.35}
+.card p{color:#D5DCCB;margin-top:6px;font-size:16px}
+.meta{color:#A9B8A6!important;font-size:14px!important}
+.btn{display:flex;align-items:center;justify-content:center;min-height:54px;margin-top:16px;border-radius:14px;background:#E2B24F;color:#0C2620;font-size:18px;font-weight:800;text-decoration:none}
+.btn.line{background:none;border:2px solid #E2B24F;color:#E2B24F}
+.btn:focus-visible{outline:3px solid #F3EBD8;outline-offset:3px}
+.save{display:block;text-align:center;padding:12px 0 0;color:#D5DCCB;font-size:16px}
+footer{color:#A9B8A6;font-size:14px;margin-top:30px;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><img src="files/choi.png" alt=""><div><p>최작가의 라스트댄스</p><h1>구독자 자료실</h1></div></header>
+<p>신청해 주셔서 감사합니다. 새 자료가 나오면 이곳에 추가되니 이 페이지를 저장해 두세요.</p>
+<h2>정리 자료</h2>
+<div id="list"></div>
+<section id="radar" hidden>
+<h2>매일 바뀌는 화면</h2>
+<div class="card"><h3>최작가 마켓레이더</h3><p>‘로봇 두 개의 탑’ 탭에서 내 종목이 어느 탑, 어느 층인지 찾아보세요. 평일 장 마감 후 바뀝니다.</p><a class="btn line" href="../radar/">레이더 열기</a></div>
+</section>
+<footer>공개된 회사 발표와 보도를 정리한 자료입니다.</footer>
+</main>
+<script>
+const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const list=document.getElementById('list');
+fetch('items.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.json()}).then(items=>{
+  for(const it of items)list.append(el('article',{className:'card'},
+    el('div',{className:'row'},
+      el('img',{src:it.cover,alt:''}),
+      el('div',{},el('h3',{textContent:it.title}),el('p',{textContent:it.desc}),el('p',{className:'meta',textContent:it.date+' · '+it.info}))),
+    el('a',{className:'btn',href:it.file,textContent:'자료 보기'}),
+    el('a',{className:'save',href:it.file,download:it.save_as,textContent:'내 휴대폰에 저장하기'})));
+}).catch(()=>{list.append(el('p',{textContent:'자료를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.'}))});
+// 레이더가 사이트에 올라와 있을 때만 바로가기를 보여 줍니다.
+fetch('../radar/index.html',{method:'HEAD'}).then(r=>{if(r.ok)document.getElementById('radar').hidden=false}).catch(()=>{});
+</script>
+</body>
+</html>
