@@ -1,0 +1,29 @@
+name: 마켓레이더 갱신
+on:
+  schedule:
+    - cron: "20 7 * * 1-5"   # 평일 한국시간 오후 4시 20분 (진단기 시세 갱신 50분 뒤)
+  workflow_dispatch:
+    inputs:
+      backtest:
+        description: "과거 검증도 다시 계산 (yes)"
+        default: "no"
+permissions:
+  contents: write
+concurrency: { group: data-commit, cancel-in-progress: false }
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -u radar/update_radar.py
+      - if: ${{ github.event.inputs.backtest == 'yes' }}
+        run: python -u radar/update_radar.py --backtest
+      - run: |
+          git config user.name "data-bot"
+          git config user.email "data-bot@users.noreply.github.com"
+          git add -A radar/data
+          git commit -m "마켓레이더 갱신 $(date +%F)" || echo "변경 없음"
+          git pull --rebase && git push
