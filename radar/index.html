@@ -55,6 +55,7 @@ h2{font-size:19px;margin:0 0 4px}
 .flow .pc{text-align:right;font-weight:800}
 .flow h4{margin:12px 0 2px;font-size:15px;color:var(--gold)}
 #tip{position:fixed;z-index:9;max-width:260px;background:#0A1D18;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;pointer-events:none}
+.ht{width:100%;border-collapse:collapse;font-size:14px}.ht th,.ht td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.ht th{color:var(--sub);font-weight:600}.ht td:first-child,.ht th:first-child{text-align:left}
 footer{color:var(--sub);font-size:12px;text-align:center;margin-top:18px;line-height:1.7}
 @media (max-width:760px){.towers{grid-template-columns:1fr}h1{font-size:24px}.flow .row{grid-template-columns:120px 1fr 58px}}
 </style>
@@ -86,6 +87,17 @@ footer{color:var(--sub);font-size:12px;text-align:center;margin-top:18px;line-he
   <h2>층별 흐름</h2>
   <p class="hint">층에 속한 회사들의 평균 등락률이에요. 돈이 어느 층부터 들어오는지 한눈에 보여요.</p>
   <div id="flow"></div>
+</section>
+
+<section id="histSec">
+  <h2>날짜별 기록</h2>
+  <p class="hint">두 개의 탑 종목이 그날 얼마였고 지금 얼마인지, 오른 종목과 내린 종목을 빠짐없이 보여 줘요. 종목 목록은 지금 탑 기준이고, 가격은 그날 실제 종가예요.</p>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+    <label for="hd" style="color:var(--sub);font-size:14px">기준 날짜</label>
+    <select id="hd" style="font:inherit;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px"></select>
+    <span id="hsum" style="font-weight:700"></span>
+  </div>
+  <div style="overflow:auto"><table class="ht"><thead><tr><th>종목</th><th>그날 종가</th><th>그날 하루</th><th>지금 종가</th><th>그날 이후</th></tr></thead><tbody id="hb"></tbody></table></div>
 </section>
 
 <footer>
@@ -142,7 +154,20 @@ $('#q').oninput=async e=>{const q=e.target.value.trim();document.querySelectorAl
   $('#asof').textContent=`로봇 두 개의 탑 · ${ymd(D.asof)} 종가 기준`;
   D.towers.forEach(tw=>[['완성 로봇',[tw.top]],...tw.layers.map(l=>[l.name,l.items])].forEach(([ln,its])=>its.forEach(it=>{if(it.c)(towerIdx[it.c]=towerIdx[it.c]||[]).push([tw.name,ln,it.line])})));
   render();
+  H=await get('data/history.json');
+  if(H&&H.dates&&H.dates.length>1){const ds=H.dates.slice(0,-1).reverse();
+    $('#hd').innerHTML=ds.map(d=>`<option value="${d}">${ymd(d)}</option>`).join('');$('#hd').value=ds[Math.min(19,ds.length-1)];
+    $('#hd').onchange=renderHist;renderHist()}else $('#histSec').hidden=true;
 })();
+let H=null;
+function renderHist(){const d=$('#hd').value,last=H.dates[H.dates.length-1];
+  const rows=Object.entries(H.stocks).map(([c,r])=>{const ds=Object.keys(r.d).sort(),i=ds.indexOf(d);if(i<0||!r.d[last])return null;
+    const then=r.d[d][0],prev=i>0?r.d[ds[i-1]][0]:null,now=r.d[last][0];
+    return {n:r.n,then,day:prev?(then/prev-1)*100:null,now,since:(now/then-1)*100}}).filter(Boolean).sort((a,b)=>b.since-a.since);
+  const up=rows.filter(r=>r.since>0).length,dn=rows.filter(r=>r.since<0).length;
+  $('#hsum').innerHTML=`${ymd(d)} → ${ymd(last)} · <span class="u">오른 종목 ${up}</span> / <span class="d">내린 종목 ${dn}</span>`;
+  $('#hb').innerHTML=rows.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td>${won(r.then)}원</td><td class="${cls(r.day)}">${pct(r.day)}</td><td>${won(r.now)}원</td><td class="${cls(r.since)}" style="font-weight:800">${pct(r.since,1)}</td></tr>`).join('');
+}
 </script>
 </body>
 </html>
