@@ -1,0 +1,16 @@
+{
+  "name": "최작가 마켓레이더",
+  "short_name": "마켓레이더",
+  "description": "로봇 두 개의 탑, 매일 장 마감 후 업데이트",
+  "start_url": "./?from=home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0E2620",
+  "theme_color": "#0E2620",
+  "lang": "ko",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
