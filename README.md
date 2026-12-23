@@ -36,4 +36,5 @@
 - 시세: 이 저장소 `raw/` (금융위원회「주식시세정보」, 공공데이터포털) 만 사용. 화면 아래에 출처 표시
 - 탑 구성: `radar/towers.json` 을 직접 고칩니다 (회사 추가, `line`: `solid` 실선 / `dot` 점선, `note`: 칸에 마우스를 올리면 보이는 설명)
 - 날짜별 기록: `radar/data/history.json` (탑 종목 날짜별 종가·거래량, 예전 기록은 지우지 않고 합침), `radar/data/snap/날짜.json` (그날 화면 그대로 보관)
+- 홈 화면 추가: `manifest.webmanifest` + 아이콘(`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`). 첫 화면에 아이폰·안드로이드 안내가 뜨고, 닫으면 다시 안 뜸(맨 아래 링크로 다시 열기)
 - 자동 갱신: `.github/workflows/radar.yml` 이 "진단기 데이터 갱신"이 끝나면 바로 실행

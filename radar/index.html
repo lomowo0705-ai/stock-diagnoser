@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>최작가 마켓레이더 · 로봇 두 개의 탑</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0E2620">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="마켓레이더">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 :root{color-scheme:dark;--bg:#0E2620;--card:#12302A;--line:#24483F;--soft:#163A32;--ink:#F5EFDF;--sub:#B4C2B8;
@@ -56,6 +64,14 @@ h2{font-size:19px;margin:0 0 4px}
 .flow h4{margin:12px 0 2px;font-size:15px;color:var(--gold)}
 #tip{position:fixed;z-index:9;max-width:260px;background:#0A1D18;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;pointer-events:none}
 .ht{width:100%;border-collapse:collapse;font-size:14px}.ht th,.ht td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.ht th{color:var(--sub);font-weight:600}.ht td:first-child,.ht th:first-child{text-align:left}
+#a2hs{background:linear-gradient(135deg,#1C4A3E,#12302A);border:1.5px solid var(--gold);border-radius:16px;padding:16px 18px;margin-bottom:14px;position:relative}
+#a2hs h2{color:var(--gold);font-size:18px;padding-right:30px}
+#a2hs ol{margin:8px 0 0;padding-left:22px;font-size:15px;line-height:1.7}
+#a2hs .x{position:absolute;right:10px;top:8px;background:none;border:0;color:var(--sub);font-size:22px;cursor:pointer;padding:4px 8px}
+#a2hs .go{font:inherit;font-weight:800;background:var(--gold);color:#10241E;border:0;border-radius:12px;padding:12px 18px;margin-top:10px;cursor:pointer}
+#a2hs .tabs{display:flex;gap:6px;margin-top:8px}
+.ico{display:inline-block;border:1px solid var(--sub);border-radius:5px;padding:0 5px;font-size:13px}
+footer a{color:var(--gold)}
 footer{color:var(--sub);font-size:12px;text-align:center;margin-top:18px;line-height:1.7}
 @media (max-width:760px){.towers{grid-template-columns:1fr}h1{font-size:24px}.flow .row{grid-template-columns:120px 1fr 58px}}
 </style>
@@ -70,6 +86,25 @@ footer{color:var(--sub);font-size:12px;text-align:center;margin-top:18px;line-he
     <button data-k="r20">20일</button>
   </div>
 </header>
+
+<div id="a2hs" hidden>
+  <button class="x" aria-label="닫기" id="a2x">×</button>
+  <h2>📲 내 폰 홈 화면에 레이더를 추가해 두세요</h2>
+  <div style="font-size:14px;color:var(--sub)">추가하면 앱처럼 아이콘이 생겨서 매일 한 번 누르면 바로 열려요. 숫자는 평일 장 마감 후 자동으로 바뀌어요.</div>
+  <div class="seg tabs" id="a2tabs"><button data-o="ios">아이폰</button><button data-o="and">갤럭시·안드로이드</button></div>
+  <ol id="a2ios" hidden>
+    <li><b>사파리</b>로 이 페이지를 열어요 (카카오톡·네이버 앱 안이라면 오른쪽 아래 <span class="ico">⋯</span> → "Safari로 열기")</li>
+    <li>화면 아래 <span class="ico">공유 ⬆</span> 버튼을 눌러요 (안 보이면 <span class="ico">⋯</span> → "공유")</li>
+    <li>목록을 내려 <b>"홈 화면에 추가"</b>를 누르고, 오른쪽 위 <b>"추가"</b>를 눌러요</li>
+  </ol>
+  <div id="a2and" hidden>
+    <button class="go" id="a2btn" hidden>홈 화면에 추가하기</button>
+    <ol>
+      <li><b>크롬</b>이나 <b>삼성 인터넷</b>으로 이 페이지를 열어요 (카카오톡 안이라면 오른쪽 위 <span class="ico">⋮</span> → "다른 브라우저로 열기")</li>
+      <li>크롬: 오른쪽 위 <span class="ico">⋮</span> → <b>"홈 화면에 추가"</b> → "추가" / 삼성 인터넷: 아래 <span class="ico">≡</span> → <b>"현재 페이지 추가"</b> → "홈 화면"</li>
+    </ol>
+  </div>
+</div>
 
 <div class="search">
   <input id="q" placeholder="내 종목 이름을 입력하면 두 개의 탑 어느 층인지 보여드려요" autocomplete="off">
@@ -102,7 +137,8 @@ footer{color:var(--sub);font-size:12px;text-align:center;margin-top:18px;line-he
 
 <footer>
   시세 출처: 금융위원회「주식시세정보」, 공공데이터포털(data.go.kr), 공공누리 제1유형 · 전 영업일 종가 기준, 평일 자동 갱신<br>
-  탑 구성: 최작가 채널이 공식 발표·기사·증권사 리포트를 바탕으로 직접 정리
+  탑 구성: 최작가 채널이 공식 발표·기사·증권사 리포트를 바탕으로 직접 정리<br>
+  <a href="#" id="a2open">📲 홈 화면에 추가하는 법</a>
 </footer>
 </main>
 <div id="tip" hidden></div>
@@ -160,6 +196,19 @@ $('#q').oninput=async e=>{const q=e.target.value.trim();document.querySelectorAl
     $('#hd').onchange=renderHist;renderHist()}else $('#histSec').hidden=true;
 })();
 let H=null;
+// 홈 화면에 추가 안내: 홈 화면 아이콘으로 연 경우와 닫은 경우엔 숨김
+(()=>{const ua=navigator.userAgent,standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  const os=/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'and':'ios';let deferred=null;
+  const pick=o=>{$('#a2ios').hidden=o!='ios';$('#a2and').hidden=o!='and';document.querySelectorAll('#a2tabs button').forEach(b=>b.classList.toggle('on',b.dataset.o==o))};
+  document.querySelectorAll('#a2tabs button').forEach(b=>b.onclick=()=>pick(b.dataset.o));
+  const open=()=>{pick(os);$('#a2hs').hidden=false};
+  $('#a2x').onclick=()=>{$('#a2hs').hidden=true;try{localStorage.setItem('a2hs_off','1')}catch(e){}};
+  $('#a2open').onclick=e=>{e.preventDefault();open();scrollTo({top:0,behavior:'smooth'})};
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#a2btn').hidden=false});
+  $('#a2btn').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('#a2btn').hidden=true};
+  let off=false;try{off=localStorage.getItem('a2hs_off')=='1'}catch(e){}
+  if(!standalone&&!off)open();
+})();
 function renderHist(){const d=$('#hd').value,last=H.dates[H.dates.length-1];
   const rows=Object.entries(H.stocks).map(([c,r])=>{const ds=Object.keys(r.d).sort(),i=ds.indexOf(d);if(i<0||!r.d[last])return null;
     const then=r.d[d][0],prev=i>0?r.d[ds[i-1]][0]:null,now=r.d[last][0];
