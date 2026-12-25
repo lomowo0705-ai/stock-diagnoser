@@ -23,7 +23,7 @@ URLS = ["https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V3/getSto
         "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo"]
 ROOT = Path(__file__).resolve().parent
 RAW, OUT = ROOT / "raw", ROOT / "data"
-KEEP_DAYS, CHART_DAYS = 140, 140
+KEEP_DAYS, CHART_DAYS = 205, 140
 ROWS = [1000]
 
 
