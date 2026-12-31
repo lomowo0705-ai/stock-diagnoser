@@ -13,6 +13,8 @@
 --good:#8FD3AE;--mid:#E8C26E;--low:#7F9A8E;--gold:#E8C26E;--navy:#E8C26E;
 --ma20:#F0C46A;--ma60:#C9B8F5;--cut:#FF8A5B}
 html.free{color-scheme:light;--cut:#C2410C;--bg:#F3EFE7;--card:#FFFFFF;--line:#E2DACB;--soft:#F7F2EA;--ink:#14284B;--sub:#6B7280;--up:#D93A3A;--dn:#2F6FDB;--good:#2F7A55;--mid:#A8741A;--low:#8A94A3;--gold:#B33A24;--navy:#14284B;--ma20:#D08A1E;--ma60:#7B61C9}
+html.buf{color-scheme:light;--cut:#C0392B;--bg:#EFE6D0;--card:#FCF8EE;--line:#DCCB9F;--soft:#F3EAD3;--ink:#143B2E;--sub:#6B6350;--up:#D9302A;--dn:#2D5FA8;--good:#2F7A55;--mid:#B8740A;--low:#A79A7C;--gold:#1B4A3A;--navy:#143B2E;--ma20:#B8740A;--ma60:#1B4A3A}
+html.buf .add,html.buf .addrow button,html.buf .tabs button.on{color:#FCF8EE}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
@@ -122,7 +124,7 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer;color:var(--sub);f
 </section>
 
 <section>
-  <h2>내 종목 위험 점검 <small id="mycnt"></small></h2>
+  <h2><span id="myh">내 종목 위험 점검</span> <small id="mycnt"></small></h2>
   <div class="counts" id="mysum"></div>
   <div class="bar" id="mybar"></div>
   <div id="mylist" style="margin-top:8px"></div>
@@ -149,13 +151,13 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer;color:var(--sub);f
 </main>
 
 <script>
-const FREE=new URLSearchParams(location.search).get('ch')!=='choi';if(FREE)document.documentElement.classList.add('free');const BRAND=FREE?'구독자 전용':'최작가의 라스트댄스 구독자';
-document.addEventListener('DOMContentLoaded',()=>{if(FREE){const e=document.getElementById('chname');if(e)e.textContent='구독자 전용 무료 도구';}});
+const CH=new URLSearchParams(location.search).get('ch'),BUF=CH==='buffett';const FREE=CH!=='choi'&&!BUF;if(FREE)document.documentElement.classList.add('free');if(BUF)document.documentElement.classList.add('buf');const BRAND=BUF?'가성비 버핏 구독자':FREE?'구독자 전용':'최작가의 라스트댄스 구독자';
+document.addEventListener('DOMContentLoaded',()=>{const e=document.getElementById('chname');if(e&&FREE)e.textContent='구독자 전용 무료 도구';if(e&&BUF)e.textContent='가성비 버핏 무료 선물';});
 
 {
 /* ===== 여기만 바꾸시면 됩니다 ===== */
 const CONFIG={
-  title:'내 종목 위험 진단기',
+  title:BUF?'내 종목 진단기':'내 종목 위험 진단기',
   myLimit:10
 };
 /* ================================ */
@@ -214,7 +216,7 @@ function summary(it,fx){
   const on=fx.filter(o=>o.lv===2).map(o=>NM[o.f]),mid=fx.filter(o=>o.lv===1).length,gs=(it.g||[]).length;
   const onT=on.length?`(${on.join(', ')})`:'';
   if(it.v===0)return '지금은 위험 신호가 적어요. 흔들림, 과열, 급반등 지표가 전 종목 중 안정적인 편이고, 시장보다 크게 밀리지도 않았어요.';
-  if(gs)return it.v===2?`이미 시장보다 크게 밀려 있고, 위험 쪽 지표도 ${on.length+mid}개가 겹쳐 있어요. 반등이 오면 비중 조절을 고민해 볼 자리예요.`:'일부 지표는 괜찮지만, 이미 시장보다 약하게 밀리고 있어서 주의가 필요해요.';
+  if(gs)return it.v===2?`이미 시장보다 크게 밀려 있고, 위험 쪽 지표도 ${on.length+mid}개가 겹쳐 있어요. ${BUF?'반등이 올 때 힘이 실리는지 천천히 지켜볼 자리예요.':'반등이 오면 비중 조절을 고민해 볼 자리예요.'}`:'일부 지표는 괜찮지만, 이미 시장보다 약하게 밀리고 있어서 주의가 필요해요.';
   if(it.v===1)return on.length?`강하게 켜진 신호가 있어요 ${onT}. 아래 항목을 지켜보세요.`:`크게 켜진 신호는 없지만, 위험 쪽 지표가 ${mid}개 있어요. 아래 항목을 지켜보세요.`;
   return `강하게 켜진 신호 ${on.length}개${onT?' '+onT:''}에 더해, 다른 지표 ${mid}개도 위험 쪽이에요. 지난 1년 검증에서 이렇게 신호가 겹친 종목은 다음 한 달 안에 크게 흔들린 경우가 많았어요.`;
 }
@@ -290,13 +292,13 @@ async function show(code){
   const x=it.x||{},k=it.k||{},score=it.s??Math.round(it.sc*100);
   const me20=(it.rel+MK20)/100,mk20=MK20/100,me60=x.ret60??(C[L]/C[L-60]-1),mk60=x.rs60!=null?me60-x.rs60:null;
   const rel60=x.rs60!=null?x.rs60*100:0,r20=it.rel;
-  const fault=(r20<=-3&&rel60<=-10)?['20일·3개월 모두 시장보다 약해요 (종목 탓)','t2']:r20<=-3?(MK20<=-3?['시장도 약하고, 이 종목은 더 약해요','t2']:['최근 20일 시장보다 약해요','t1']):rel60<=-10?['최근 3개월 시장보다 약해요','t1']:MK20<=-3?['시장 전체가 빠진 영향이 커요 (시장 탓)','t1']:(r20>=3||rel60>=10)?['시장보다 강하게 움직였어요','t0']:['시장과 비슷하게 움직이고 있어요','t1'];
+  const fault=(r20<=-3&&rel60<=-10)?[BUF?'20일·3개월 모두 시장보다 약해요':'20일·3개월 모두 시장보다 약해요 (종목 탓)','t2']:r20<=-3?(MK20<=-3?['시장도 약하고, 이 종목은 더 약해요','t2']:['최근 20일 시장보다 약해요','t1']):rel60<=-10?['최근 3개월 시장보다 약해요','t1']:MK20<=-3?[BUF?'시장 전체가 빠진 영향이 커요':'시장 전체가 빠진 영향이 커요 (시장 탓)','t1']:(r20>=3||rel60>=10)?['시장보다 강하게 움직였어요','t0']:['시장과 비슷하게 움직이고 있어요','t1'];
   const fx=Object.keys(W).filter(f=>FT[f]&&k[f]!=null&&!(f==='dd120'&&(it.g||[]).includes('dd'))).map(f=>{const risk=W[f]<0?k[f]:1-k[f],lv=risk>=.8?2:risk>=.5?1:0;const[a,t]=FT[f](x);return{f,risk,lv,a,t}}).sort((a,b)=>b.risk-a.risk);
   const nOn=fx.filter(o=>o.lv===2).length;
   const li=o=>`<li><span class="fn">${esc(NM[o.f])}${o.a?` <small style="color:var(--sub);font-weight:700">${esc(o.a)}</small>`:''}</span><span class="lv l${o.lv}" aria-label="위험도 ${['낮음','보통','높음'][o.lv]}"><i></i><i></i><i></i></span><span class="ft">${o.lv===2?esc(o.t)+' ':''}<b>${esc(rk(o.risk))}</b></span></li>`;
   const exit=it.v===0?`<div class="exit t0">점검 가격 <b>${fmt(m20)}원</b><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 이 아래로 내려가면 다시 진단해 보세요.</span></div>`:
-    C[L]<m20?`<div class="exit t2">반등 시 정리를 고민할 가격 <b>${fmt(m20)}원</b> <small>(현재가 대비 ${sg((m20/C[L]-1)*100)})</small><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 반등이 여기까지 오면 비중을 줄이는 걸 고민해 볼 자리예요.</span></div>`:
-    `<div class="exit t${it.v}">지켜볼 가격 <b>${fmt(m20)}원</b><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. 이 아래로 내려가면 정리를 고민해 볼 자리예요.</span></div>`;
+    C[L]<m20?`<div class="exit t2">${BUF?'지켜볼 가격':'반등 시 정리를 고민할 가격'} <b>${fmt(m20)}원</b> <small>(현재가 대비 ${sg((m20/C[L]-1)*100)})</small><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. ${BUF?'여기를 다시 올라서는지 지켜보면 좋아요.':'반등이 여기까지 오면 비중을 줄이는 걸 고민해 볼 자리예요.'}</span></div>`:
+    `<div class="exit t${it.v}">지켜볼 가격 <b>${fmt(m20)}원</b><br><span style="font-weight:600;font-size:13.5px">최근 20일 평균 가격이에요. ${BUF?'이 아래로 내려가면 다시 진단해 보세요.':'이 아래로 내려가면 정리를 고민해 볼 자리예요.'}</span></div>`;
   $('#res').innerHTML=`
    <div class="top"><div><div class="nm">${esc(it.n)}</div><div class="cd">${esc(it.c)} · ${it.m==='KOSPI'?'코스피':'코스닥'}</div></div>
    <div class="px">${fmt(it.p)}원<small class="${it.r>=0?'u':'d'}">${pct(it.r)}</small></div></div>
@@ -374,7 +376,7 @@ $('#myq').addEventListener('keydown',e=>{if(e.key==='Enter')myAdd()});
 
 /* ---------- 시작 ---------- */
 (async()=>{
-  $('#title').textContent=CONFIG.title;document.title=CONFIG.title;
+  $('#title').textContent=CONFIG.title;if(BUF)$('#myh').textContent='내 종목 한눈에';document.title=CONFIG.title;
   $('#foot').innerHTML=`${BRAND} 선물<br>투자 결과에 따라 원금 손실이 발생할 수 있습니다. 진단 결과는 변동성·과열·급반등·거래량·이동평균·시장 대비 등락률 등 공개된 시세 지표를 과거 3년 데이터로 정한 비중에 따라 계산한 것으로, 전일 종가를 기준으로 하루 한 번 갱신됩니다.<br>시세 출처: 공공데이터포털 「금융위원회_주식시세정보」 (공공누리 제4유형)`;
   await load();
   const d=DB.asof;$('#asof').textContent=`${d.slice(0,4)}.${d.slice(4,6)}.${d.slice(6)}`;$('#samp').hidden=!DB.sample;
